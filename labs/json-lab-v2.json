@@ -1,0 +1,55 @@
+{
+  "name": "JSON Practice - v2",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "664e858a-aa84-4cbd-b776-65c33b7bdc49",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { message: \"version 2\", marker: \"edited-in-json\" } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "c4e8e41b-c017-4d6a-96cc-5dd9af44413f",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a504bc8c-4b5e-4397-8007-8ddd33b44f40",
+  "meta": {
+    "instanceId": "aa8a08711349becda9b5daa2435f651d3c87c47361020dfc09e9a8427216cedf"
+  },
+  "nodeGroups": [],
+  "id": "iD0rs4Z9fRXLIpPx",
+  "tags": []
+}
