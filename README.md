@@ -16,19 +16,49 @@ normalized records for research and analysis.
 2. **Modify the JSON programmatically.** Parse the exported file, update the desired node parameters, and write a separate output file so the baseline stays intact. For example, the lab's Code node was changed to return `message: "version 2"` and `marker: "edited-in-json"` in [labs/json-lab-v2.json](labs/json-lab-v2.json).
 3. **Validate the JSON.** Parse the generated file before importing it:
 
-	```sh
-	node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); console.log("Valid JSON")' "labs/json-lab-v2.json"
-	```
+   ```sh
+   node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); console.log("Valid JSON")' "labs/json-lab-v2.json"
+   ```
 
-	This checks JSON syntax; n8n still needs to validate node settings and connections during import.
+   This checks JSON syntax; n8n still needs to validate node settings and connections during import.
 4. **Compare versions.** Review the baseline-to-edited change as a unified diff:
 
-	```sh
-	diff -u "labs/json-lab-v1.json" "labs/json-lab-v2.json"
-	```
+   ```sh
+   diff -u "labs/json-lab-v1.json" "labs/json-lab-v2.json"
+   ```
 
-	Confirm the intended node changes and that unrelated workflow structure remains unchanged.
+   Confirm the intended node changes and that unrelated workflow structure remains unchanged.
 5. **Import and execute.** In n8n, choose **Import from File**, select `labs/json-lab-v2.json`, and run **Execute workflow**. Confirm that the Code node outputs `message: "version 2"` and `marker: "edited-in-json"`. For a collector change, execute the imported V2 workflow independently and inspect its execution result before activating it.
+
+## Automated Workflow Backup
+
+The `scripts/backup-workflow.sh` script retrieves a workflow from a running n8n instance through its public API and saves a validated JSON backup.
+
+### Prerequisites
+
+- A running n8n instance with API access enabled
+- An n8n API key
+- `curl` and `jq`
+
+### Configuration
+
+Set these environment variables before running the script:
+
+- `N8N_BASE_URL`: the base URL of the n8n instance
+- `N8N_API_KEY`: an API key with permission to read the workflow
+- `WORKFLOW_ID`: the ID of the workflow to back up
+
+Keep the API key out of source control.
+
+### Execution
+
+Run the script from the repository root:
+
+```sh
+./scripts/backup-workflow.sh
+```
+
+The script requests `/api/v1/workflows/{WORKFLOW_ID}`, validates that the response is an object containing a string `name`, an array `nodes`, and an object `connections`, then writes formatted JSON to `workflows/api-backups/{WORKFLOW_ID}.json`.
 
 ## Data fields
 

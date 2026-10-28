@@ -1,0 +1,576 @@
+{
+  "id": "R2B0hMn4WQtSimnV",
+  "name": "Enterprise Technology Research Collector - V2 Code",
+  "description": null,
+  "active": false,
+  "activeVersionId": null,
+  "createdAt": "2026-10-14T21:46:13.723Z",
+  "updatedAt": "2026-10-14T21:46:18.865Z",
+  "isArchived": false,
+  "versionId": "7be6abf3-8359-490c-9522-c1111099fb0b",
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -1408,
+        624
+      ],
+      "id": "01d5b2c7-cfaf-49c6-ae31-687426dd5164",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sources = [\n  {\n    source: \"AWS Architecture\",\n    feed_url: \"https://aws.amazon.com/blogs/architecture/feed/\"\n  },\n  {\n    source: \"Cloudflare\",\n    feed_url: \"https://blog.cloudflare.com/rss/\"\n  },\n  {\n    source: \"Netflix Engineering\",\n    feed_url: \"https://netflixtechblog.com/feed\"\n  }\n];\n\nreturn sources.map(source => ({\n  json: source\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1184,
+        624
+      ],
+      "id": "9b9d0a2d-0d56-4cbf-811b-4ae58d7f5690",
+      "name": "Research Sources"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -896,
+        592
+      ],
+      "id": "ab666618-d3c1-431a-ab67-78957d0d00e8",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.feed_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -560,
+        608
+      ],
+      "id": "21857394-9020-4523-8e0d-59f197486958",
+      "name": "RSS Read",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const articles = $input.all();\n\nconst results = [];\nconst seen = new Set();\n\n// --------------------------------------------------\n// 1. Process each RSS article\n// --------------------------------------------------\n\nfor (const item of articles) {\n  const article = item.json;\n\n  // Extract title and URL.\n  const title = String(article.title || \"\").trim();\n  const link = String(article.link || \"\").trim();\n\n  // Ignore records without a title or URL.\n  if (!title || !link) {\n    continue;\n  }\n\n  // --------------------------------------------------\n  // 2. Validate and normalize the URL\n  // --------------------------------------------------\n\n  // Avoid using the global URL constructor.\n  // RSS feeds should provide HTTP or HTTPS links.\n  const isValidUrl =\n    /^https?:\\/\\/[^\\s/$.?#].[^\\s]*$/i.test(link);\n\n  if (!isValidUrl) {\n    continue;\n  }\n\n  // Remove URL fragments.\n  let url = link.split(\"#\")[0];\n\n  // Remove trailing slash for consistent matching.\n  url = url.replace(/\\/+$/, \"\");\n\n  // Extract hostname without using the URL constructor.\n  const hostname = url\n    .replace(/^https?:\\/\\//i, \"\")\n    .split(\"/\")[0]\n    .split(\"?\")[0]\n    .replace(/^www\\./i, \"\");\n\n  if (!hostname) {\n    continue;\n  }\n\n  // --------------------------------------------------\n  // 3. Remove duplicate URLs within this execution\n  // --------------------------------------------------\n\n  if (seen.has(url)) {\n    continue;\n  }\n\n  seen.add(url);\n\n// --------------------------------------------------\n// 4. Extract the article author\n// --------------------------------------------------\n\nconst rawAuthor =\n  article.creator ||\n  article.author ||\n  article[\"dc:creator\"] ||\n  article[\"author:name\"] ||\n  \"\";\n\nlet author = \"\";\n\nif (typeof rawAuthor === \"string\") {\n  author = rawAuthor.trim();\n} else if (rawAuthor && typeof rawAuthor === \"object\") {\n  author = String(\n    rawAuthor.name ||\n    rawAuthor._ ||\n    \"\"\n  ).trim();\n}\n  // --------------------------------------------------\n  // 4. Extract and clean the article summary\n  // --------------------------------------------------\n\n  const rawSummary =\n    article.contentSnippet ||\n    article.description ||\n    article.content ||\n    article[\"content:encoded\"] ||\n    \"\";\n\n  const summary = String(rawSummary)\n    // Remove HTML tags.\n    .replace(/<[^>]*>/g, \" \")\n\n    // Decode common HTML entities.\n    .replace(/&nbsp;/gi, \" \")\n    .replace(/&amp;/gi, \"&\")\n    .replace(/&lt;/gi, \"<\")\n    .replace(/&gt;/gi, \">\")\n    .replace(/&quot;/gi, '\"')\n    .replace(/&#39;/gi, \"'\")\n\n    // Normalize whitespace.\n    .replace(/\\s+/g, \" \")\n    .trim()\n\n    // Limit stored summary length.\n    .slice(0, 500);\n\n  // Combine title and summary for classification.\n  const text = `${title} ${summary}`;\n\n  // --------------------------------------------------\n  // 5. Categorize articles\n  // --------------------------------------------------\n\n  const categories = [];\n\n  // Cloud and infrastructure.\n  if (\n    /\\b(aws|azure|cloud|kubernetes|terraform|serverless|infrastructure|compute|platform engineering|openstack|vmware|openshift)\\b/i.test(text)\n  ) {\n    categories.push(\"cloud\");\n  }\n\n  // Artificial intelligence.\n  if (\n    /\\b(ai|llm|machine learning|agentic|generative ai|bedrock|artificial intelligence|large language model)\\b/i.test(text)\n  ) {\n    categories.push(\"ai\");\n  }\n\n  // Data engineering and databases.\n  if (\n    /\\b(data platform|database|streaming|analytics|lakehouse|data engineering|spark|databricks|postgresql|mysql|data warehouse)\\b/i.test(text)\n  ) {\n    categories.push(\"data\");\n  }\n\n  // Cybersecurity and identity.\n  if (\n    /\\b(security|zero trust|identity|vulnerability|cybersecurity|threat intelligence|iam|encryption|authentication|authorization|phishing)\\b/i.test(text)\n  ) {\n    categories.push(\"security\");\n  }\n\n  // Architecture and reliability.\n  if (\n    /\\b(architecture|distributed systems|reliability|scalability|microservices|resilience|design patterns|high availability)\\b/i.test(text)\n  ) {\n    categories.push(\"architecture\");\n  }\n\n  // Financial regulation and compliance.\n  if (\n    /\\b(dora|bcbs239|compliance|regulation|operational resilience|gdpr|financial services|banking regulation)\\b/i.test(text)\n  ) {\n    categories.push(\"regulation\");\n  }\n\n  // Ignore articles unrelated to our research interests.\n  if (categories.length === 0) {\n    continue;\n  }\n\n  // --------------------------------------------------\n  // 6. Normalize the publication date\n  // --------------------------------------------------\n\n  const rawDate = article.isoDate || article.pubDate;\n\n  let publishedAt = \"\";\n\n  if (rawDate) {\n    const timestamp = Date.parse(rawDate);\n\n    if (!Number.isNaN(timestamp)) {\n      publishedAt = new Date(timestamp).toISOString();\n    }\n  }\n\n  // --------------------------------------------------\n  // 7. Create the normalized article record\n  // --------------------------------------------------\n\n  results.push({\n    json: {\n      url: url,\n      title: title,\n      author: author || null,\n      source: hostname,\n      published_at: publishedAt,\n      summary: summary,\n      categories: categories.join(\", \"),\n      collected_at: new Date().toISOString(),\n      skip: false\n    }\n  });\n}\n\n// --------------------------------------------------\n// 8. Return articles or a skip placeholder\n// --------------------------------------------------\n\nif (results.length === 0) {\n  return [\n    {\n      json: {\n        skip: true\n      }\n    }\n  ];\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        608
+      ],
+      "id": "c3009346-d389-4694-8ebe-e763f90e9e7b",
+      "name": "Normalize and Filter"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b1b1fb2c-a919-4c3b-aad2-dfd780f6af03",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -176,
+        304
+      ],
+      "id": "e08c333e-8c2b-4509-8b9d-2df6e30ba8ff",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "dGOT1R0Rc6RFYPbq",
+          "mode": "list",
+          "cachedResultName": "research_articles",
+          "cachedResultUrl": "/projects/ELddPfu9Xw2kOiXs/datatables/dGOT1R0Rc6RFYPbq"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "url",
+              "keyValue": "={{ $json.url }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "url": "={{ $json.url }}",
+            "title": "={{ $json.title }}",
+            "source": "={{ $json.source }}",
+            "published_at": "={{ $json.published_at }}",
+            "summary": "={{ $json.summary }}",
+            "categories": "={{ $json.categories }}",
+            "collected_at": "={{ $json.collected_at }}",
+            "last_seen_at": "={{ $json.last_seen_at }}",
+            "author": "={{ $json.author }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "published_at",
+              "displayName": "published_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "categories",
+              "displayName": "categories",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "collected_at",
+              "displayName": "collected_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_seen_at",
+              "displayName": "last_seen_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "author",
+              "displayName": "author",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        368,
+        688
+      ],
+      "id": "a293abfa-504f-484b-9b98-931bb1c2cb71",
+      "name": "Upsert row(s)"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "dGOT1R0Rc6RFYPbq",
+          "mode": "list",
+          "cachedResultName": "research_articles",
+          "cachedResultUrl": "/projects/ELddPfu9Xw2kOiXs/datatables/dGOT1R0Rc6RFYPbq"
+        },
+        "matchType": "=anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "url",
+              "keyValue": "={{ $json.url }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "96e81562-94f8-4d71-a83c-19161c7f7cfc",
+      "name": "Get row(s)",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "=url",
+        "joinMode": "enrichInput1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        416,
+        336
+      ],
+      "id": "68d72a33-ca3e-4bbe-9993-32ef762af68c",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "89699e2d-3b82-49ff-85bb-6c16bf33568a",
+              "name": "=collected_at",
+              "value": "={{ $json.existing_collected_at || $json.collected_at || $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "8501692b-3612-4fa7-994c-7b6eb855c907",
+              "name": "last_seen_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "include": "selected",
+        "includeFields": "url, title, author, source, published_at, summary, categories",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        656,
+        336
+      ],
+      "id": "e3f8bd2b-c227-4bfb-b245-2ca52d96141b",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1fdc3788-cca0-4d79-b6cd-95377ab87b3a",
+              "name": "existing_collected_at",
+              "value": "={{ $json.collected_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        256,
+        0
+      ],
+      "id": "221d7151-cea0-4a0a-b4a2-a0d4f2f34bdb",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2258ac9a-a8db-4130-9390-d39c8951ec28",
+              "leftValue": "={{ $json.url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        336
+      ],
+      "id": "2356598c-93ea-4045-bcf7-0fd57dd75678",
+      "name": "Filter"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Research Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Sources": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "Normalize and Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize and Filter": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get row(s)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Upsert row(s)": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s)": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Upsert row(s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": null,
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "R2B0hMn4WQtSimnV",
+      "projectId": "ELddPfu9Xw2kOiXs",
+      "project": {
+        "id": "ELddPfu9Xw2kOiXs",
+        "name": "Robayet Nasim <robayet.cse@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "dc3d9f1d-c903-4811-98f2-925f53b4dd6a",
+        "createdAt": "2026-10-06T20:06:43.384Z",
+        "updatedAt": "2026-10-06T20:14:37.835Z"
+      },
+      "createdAt": "2026-10-14T21:46:13.727Z",
+      "updatedAt": "2026-10-14T21:46:13.727Z"
+    }
+  ],
+  "activeVersion": null
+}
