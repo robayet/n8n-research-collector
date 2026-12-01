@@ -1,0 +1,121 @@
+{
+  "name": "Research Enrichment - Manual Retry",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e1a0b2c3-4d5e-4f60-8a71-b2c3d4e5f601",
+      "name": "When clicking Execute workflow"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "research_enrichment",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "enrichment_status",
+              "condition": "eq",
+              "keyValue": "fetch_failed"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        0
+      ],
+      "id": "e1a0b2c3-4d5e-4f60-8a71-b2c3d4e5f602",
+      "name": "Get Failed Enrichments",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const MAX_ATTEMPTS = 5;\nconst BATCH_SIZE = 10;\n// These statuses will not change on retry (e.g. bot protection or a removed page).\nconst PERMANENT_HTTP_STATUSES = new Set([400, 401, 403, 404, 405, 410, 451]);\nconst failed = $input.all().map(item => item.json)\n  .filter(row => typeof row.url === \"string\" && row.url.trim() && row.enrichment_status === \"fetch_failed\");\nconst skipped = [];\nconst candidates = failed.filter(row => {\n  const status = Number.isInteger(row.http_status_code) ? row.http_status_code : null;\n  if (status !== null && PERMANENT_HTTP_STATUSES.has(status)) {\n    skipped.push({ url: row.url, reason: `permanent HTTP ${status}` });\n    return false;\n  }\n  if ((Number(row.attempt_count) || 0) >= MAX_ATTEMPTS) {\n    skipped.push({ url: row.url, reason: `reached ${MAX_ATTEMPTS} attempts` });\n    return false;\n  }\n  return true;\n})\n  .sort((left, right) => (Date.parse(left.last_attempt_at ?? left.last_enriched_at) || 0) - (Date.parse(right.last_attempt_at ?? right.last_enriched_at) || 0))\n  .slice(0, BATCH_SIZE);\nif (candidates.length === 0) {\n  return [];\n}\nreturn [{ json: { retry_urls: candidates.map(row => row.url.trim()), candidate_count: candidates.length, failed_count: failed.length, skipped } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "e1a0b2c3-4d5e-4f60-8a71-b2c3d4e5f603",
+      "name": "Select Retry Candidates"
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "fvc845BgNwHlSIgN",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ],
+      "id": "e1a0b2c3-4d5e-4f60-8a71-b2c3d4e5f604",
+      "name": "Execute Enrichment"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [
+        [
+          {
+            "node": "Get Failed Enrichments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Failed Enrichments": {
+      "main": [
+        [
+          {
+            "node": "Select Retry Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Retry Candidates": {
+      "main": [
+        [
+          {
+            "node": "Execute Enrichment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

@@ -1,87 +1,84 @@
-# n8n Research Agent
+# Governed AI Research Intelligence & Action Platform (`n8n` + Claude + Jira)
 
-## Purpose
+> **Personal Engineering Prototype:** An independent hands-on AI platform engineering project (separate from employer production systems) demonstrating how to build **reliable, auditable, human-governed AI workflows and bounded autonomous agents** across five progressive stages—from RSS ingestion to human-approved executive briefings, Jira work automation, and API-driven research investigations.
 
-Collect technical articles from RSS sources and store
-normalized records for research and analysis.
+[![Local Unit & Security Tests](https://img.shields.io/badge/tests-112%20passing-0D9488)](#verification--testing)
+[![Live Week 7 Jira & Gmail](https://img.shields.io/badge/Week%207%20Live-14%20PASS%20%7C%201%20PARTIAL-2563EB)](portfolio/research-to-action/test-results.md)
+[![Live Week 8 Agent E2E](https://img.shields.io/badge/Week%208%20Live-6%2F6%20PASS-0D9488)](portfolio/week-08-ai-research-investigation/tests/functional-tests.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-slate)](LICENSE)
 
-## Workflow
+---
 
-- [Enterprise Technology Research Collector - V1.json](Enterprise%20Technology%20Research%20Collector%20-%20V1.json)
-- [Enterprise Technology Research Collector - V2 Code.json](workflows/Enterprise%20Technology%20Research%20Collector%20-%20V2%20Code.json)
+## Core Architectural Thesis
 
-## Workflow Editing Process
+**Models propose; deterministic workflows verify; humans own accountable external actions.**
 
-1. **Export a valid scaffold.** In n8n, create and save a minimal workflow with a Manual Trigger connected to a Code node, then use **Download** to export it as JSON. Keep the unmodified export as the baseline, as in [labs/json-lab-v1.json](labs/json-lab-v1.json).
-2. **Modify the JSON programmatically.** Parse the exported file, update the desired node parameters, and write a separate output file so the baseline stays intact. For example, the lab's Code node was changed to return `message: "version 2"` and `marker: "edited-in-json"` in [labs/json-lab-v2.json](labs/json-lab-v2.json).
-3. **Validate the JSON.** Parse the generated file before importing it:
+Across this platform, Anthropic Claude handles semantic synthesis, action proposals, and bounded search-query selection—never identity assignment, deadline rules, arbitrary URL access, or unapproved external writes. Every stage pairs LLM calls with strict JSON Schemas, exact-source allowlisting, idempotent business keys, explicit failure reconciliation, and verifiable audit tables.
 
-   ```sh
-   node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); console.log("Valid JSON")' "labs/json-lab-v2.json"
-   ```
+---
 
-   This checks JSON syntax; n8n still needs to validate node settings and connections during import.
-4. **Compare versions.** Review the baseline-to-edited change as a unified diff:
+## Dual-Lens Overview
 
-   ```sh
-   diff -u "labs/json-lab-v1.json" "labs/json-lab-v2.json"
-   ```
+| Dimension | Platform Director Lens | Principal Engineer Lens |
+|---|---|---|
+| **Governance & Risk** | Explicit human-in-the-loop approval gates before every email or Jira write; read-only tool boundaries on the autonomous agent; honest coverage-gap and hallucination reporting. | Strict JSON Schema + exact URL & inline-URL prose scanning; `HTTP 403`/`400`/`422` API gates; pure-JS RFC-3986 SSRF + exact corpus-membership gating before every outbound GET. |
+| **Reliability & Idempotency** | Zero blind retries on external side effects; non-destructive protection of active engineering work (`In Progress`/`Done` Jira tasks untouched). | SHA-256 `action_key`, post-approval Jira TOCTOU freshness revalidation (`stale` batch abort), ADF managed-section merging preserving human rich text, `send_attempted_at` pre-write markers, composite `allConditions` upserts. |
+| **Economics & Reuse** | Reusable profile-driven scoring engine filters noise at zero token cost; model tiering (`claude-opus-4-8` for high-stakes synthesis vs. `claude-haiku-4-5-20251001` for bounded agent loops). | 4,000-char excerpt caps, 8-article evidence ceilings, 5-iteration hard agent cap, deterministic whole-word lexical scoring (`strongest-topic-v1`) decoupled as a versioned sub-workflow. |
+| **Software Quality** | Low-code orchestration treated as versioned, reviewable, CI-tested infrastructure with a clear [Enterprise Scaling Blueprint](docs/ARCHITECTURE-AND-ADRS.md#adr-06-enterprise-scale-blueprint--from-single-operator-lab-to-federated-ai-platform). | **112 zero-dependency Node unit tests** executing exported workflow Code nodes, GitHub Actions CI, exact Data Table ID binding in deployment scripts, and isolated live E2E harnesses with protected issue fingerprints. |
 
-   Confirm the intended node changes and that unrelated workflow structure remains unchanged.
-5. **Import and execute.** In n8n, choose **Import from File**, select `labs/json-lab-v2.json`, and run **Execute workflow**. Confirm that the Code node outputs `message: "version 2"` and `marker: "edited-in-json"`. For a collector change, execute the imported V2 workflow independently and inspect its execution result before activating it.
+---
 
-## Automated Workflow Backup
+## End-to-End Platform Pipeline (5 Stages)
 
-The `scripts/backup-workflow.sh` script retrieves a workflow from a running n8n instance through its public API and saves a validated JSON backup.
-
-### Prerequisites
-
-- A running n8n instance with API access enabled
-- An n8n API key
-- `curl` and `jq`
-
-### Configuration
-
-Set these environment variables before running the script:
-
-- `N8N_BASE_URL`: the base URL of the n8n instance
-- `N8N_API_KEY`: an API key with permission to read the workflow
-- `WORKFLOW_ID`: the ID of the workflow to back up
-
-Keep the API key out of source control.
-
-### Execution
-
-Run the script from the repository root:
-
-```sh
-./scripts/backup-workflow.sh
+```mermaid
+flowchart LR
+    S1["1. Collector V2\nRSS -> research_articles"] --> S2["2. Enrichment + Retry\n& Scoring Engine"]
+    S2 --> S3["3. Weekly Briefing\nClaude Opus -> Gmail Approval"]
+    S2 --> S4["4. Research-to-Action\nClaude Opus -> Approval -> Jira Cloud"]
+    S1 --> S5["5. Investigation Agent\nWebhook -> Claude Haiku -> Tools -> Citation Gate"]
 ```
 
-The script requests `/api/v1/workflows/{WORKFLOW_ID}`, validates that the response is an object containing a string `name`, an array `nodes`, and an object `connections`, then writes formatted JSON to `workflows/api-backups/{WORKFLOW_ID}.json`.
+| Stage | Workflows | Key Capabilities | Verified Evidence |
+|---|---|---|---|
+| **1. Curated Ingestion** | [Collector V1](Enterprise%20Technology%20Research%20Collector%20-%20V1.json), [Collector V2](workflows/Enterprise%20Technology%20Research%20Collector%20-%20V2%20Code.json) | Scheduled RSS collection, URL deduplication, timestamp tracking into `research_articles` | Tested against live AWS, Cloudflare & Netflix feeds |
+| **2. Enrichment, Retry & Scoring** | [Enrichment Lab](workflows/Research%20Article%20Enrichment%20-%20Lab.json), [Scoring Engine](workflows/Research%20Scoring%20Engine.json), [Manual Retry](workflows/Research%20Enrichment%20-%20Manual%20Retry.json) | Per-URL `Never Error` fetch loop, `last_attempt_at` vs. `last_enriched_at`, transient-only retry (`408`/`425`/`429`/`5xx`), reusable profile-based sub-workflow scorer | **PASS** across real-table scenarios `0–4` ([log](tests/production-scenarios-log.json)) |
+| **3. Weekly Intelligence Briefing** | [Weekly Research Intelligence Briefing](workflows/Weekly%20Research%20Intelligence%20Briefing.json) | Top 3–8 evidence selection, Claude structured synthesis, XSS-safe HTML preview, Gmail `Send & Wait`, `Europe/Stockholm` Monday 08:00 schedule | 41 local tests + 7 isolated E2E delivery & DST scenarios ([arch](workflows/WEEKLY-BRIEFING-ARCHITECTURE.md)) |
+| **4. Research-to-Action (Jira)** | [Research-to-Action Automation](workflows/Research-to-Action%20Automation.json) (97 nodes) | Claude action proposals, SHA-256 `Research-Key`, Gmail preview, post-approval Jira freshness revalidation, ADF-preserving updates, exact-key reconciliation | **54 local tests + 14 PASS / 1 PARTIAL live Jira & Gmail** ([portfolio](portfolio/research-to-action/README.md)) |
+| **5. AI Investigation Agent (Week 8)** | [Investigation Agent](workflows/AI%20Research%20Investigation%20Agent%20-%20Week%208.json), [Search Tool](workflows/W8%20Tool%20-%20Search%20Research%20Corpus.json), [Fetch Tool](workflows/W8%20Tool%20-%20Fetch%20Source%20Evidence.json) | Header-Auth Webhook, deterministic input validation (`400`), bounded 5-iteration Tools Agent (Haiku 4.5), SSRF + exact corpus gate, citation & inline-URL validator (`422`), JSON + Markdown API | **8 local groups + 6/6 live E2E PASS on n8n 3.0.0** ([portfolio](portfolio/week-08-ai-research-investigation/README.md)) |
 
-## Data fields
+---
 
-- url
-- title
-- source
-- published_at
-- summary
-- categories
-- collected_at
-- last_seen_at
-- author
+## Featured Portfolio Deliverables & Architecture Docs
 
-## Development principles
+* **[Architecture, Failure-Mode Engineering & 6 ADRs](docs/ARCHITECTURE-AND-ADRS.md)** — Full 5-stage diagram, deterministic control-plane ADRs, and the **Enterprise Scale Blueprint** (mapping this single-operator lab to Temporal, Postgres/pgvector, LLM Gateway/FinOps, MLflow continuous evals, and zero-trust egress).
+* **[Week 7 Portfolio Package — Research-to-Action (Jira)](portfolio/research-to-action/README.md)** — Credential-free 97-node workflow export, prompt & schema, Jira configuration, offline replay fixtures, rendered walkthrough slides & demo MP4, and consolidated live results (`14 PASS, 1 PARTIAL, 0 FAIL`).
+* **[Week 8 Portfolio Package — AI Research Investigation Agent](portfolio/week-08-ai-research-investigation/README.md)** — Credential-free agent + 2 tool workflows, Mermaid architecture, offline-replayed sample request/report, and functional/security test reports (`6/6 live E2E PASS`).
+* **[Operations, Deployment & Recovery Runbook](docs/OPERATIONS-RUNBOOK.md)** — Complete setup, Data Table provisioning, deployment commands, recovery procedures, and backup scripts.
+* **[Test Log](tests/TEST-LOG.md)** — Chronological record of unit, fixture, and live verification runs, including known limitations and coverage gaps.
 
-- Preserve the original workflow.
-- Make experimental changes in separate copies.
-- Validate JSON before importing.
-- Review every change before committing.
-- Test modified workflows independently.
-- Never commit secrets.
+---
 
-## Current status
+## Quick Verification (No Credentials Required)
 
-RSS collection, URL-based deduplication and timestamp
-handling have been tested.
+Run all **112 local unit, contract, and security tests** (zero npm dependencies, Node.js 18+):
+
+```sh
+npm test
+```
+
+Rebuild both sanitized, credential-free portfolio packages from the live workflow exports:
+
+```sh
+npm run portfolio:week7
+npm run portfolio:week8
+```
+
+For live provisioning, deployment (`scripts/deploy-enrichment.sh`, `scripts/push-workflows.mjs`, `scripts/push-week8.mjs`), and live E2E test runners (`tests/e2e/`), see the [Operations Runbook](docs/OPERATIONS-RUNBOOK.md).
+
+---
+
+## Known Boundaries (Explicit by Design)
+
+* **Single-writer operating model:** n8n Data Table upserts are not distributed locks; concurrent runs per workflow family are unsupported.
+* **Structural validation ≠ factual truth:** Strict JSON Schemas, exact-URL checks, and inline-URL scans block fabricated citations and malformed outputs, but semantic faithfulness still requires human approval (Weeks 6–7) or automated LLM-as-a-judge evaluation pipelines at enterprise scale.
+* **Scoped live coverage notes:** In Week 7, Gmail rejection was verified live while other approval callbacks were simulated, and Scenario 14 (`API timeout handling`) used injected post-commit response loss rather than a socket-level timeout (`PARTIAL`). All gaps are documented transparently in [tests/TEST-LOG.md](tests/TEST-LOG.md).

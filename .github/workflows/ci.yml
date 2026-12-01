@@ -1,0 +1,68 @@
+name: CI — Unit, Security & Portfolio Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax across scripts and tests
+        run: npm run check:syntax
+
+      - name: Validate all workflow JSON files
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const files = [
+              "Enterprise Technology Research Collector - V1.json",
+              ...fs.readdirSync("workflows").filter(f => f.endsWith(".json")).map(f => path.join("workflows", f)),
+              "portfolio/research-to-action/workflow.json",
+              ...fs.readdirSync("portfolio/week-08-ai-research-investigation/workflows").filter(f => f.endsWith(".json")).map(f => path.join("portfolio/week-08-ai-research-investigation/workflows", f)),
+            ];
+            for (const f of files) {
+              const wf = JSON.parse(fs.readFileSync(f, "utf8"));
+              if (!Array.isArray(wf.nodes) || typeof wf.connections !== "object") {
+                throw new Error(`Invalid workflow structure in ${f}`);
+              }
+            }
+            console.log(`Validated ${files.length} workflow JSON files.`);
+          '
+
+      - name: Run full unit and security contract test suite
+        run: npm test
+
+      - name: Verify anonymized portfolio bundles contain zero credentials or secrets
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const paths = [
+              "portfolio/research-to-action/workflow.json",
+              "portfolio/week-08-ai-research-investigation/workflows/research-investigation-agent.json",
+              "portfolio/week-08-ai-research-investigation/workflows/search-research-corpus.json",
+              "portfolio/week-08-ai-research-investigation/workflows/fetch-source-evidence.json",
+            ];
+            for (const p of paths) {
+              const raw = fs.readFileSync(p, "utf8");
+              const wf = JSON.parse(raw);
+              if (wf.nodes.some(n => Object.hasOwn(n, "credentials"))) {
+                throw new Error(`Credential binding found in portfolio export: ${p}`);
+              }
+              if (/robayet|sk-ant-|ATATT|81piHx8r4R3nzPGn/i.test(raw)) {
+                throw new Error(`Private identifier or token pattern found in portfolio export: ${p}`);
+              }
+            }
+            console.log(`Verified ${paths.length} credential-free portfolio workflow exports.`);
+          '

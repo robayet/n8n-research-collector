@@ -1,0 +1,1337 @@
+{
+  "name": "Research Article Enrichment - Lab",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0f467746-8d28-4c0a-903b-9ebecfc7ddc1",
+      "name": "When clicking Execute workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const defaultProfile = {\n  id: \"enterprise-technology\",\n  version: \"1\",\n  // Recorded for traceability only; scoring uses topics, never query.\n  query: null,\n  topics: [\n    { id: \"architecture\", label: \"Architecture and distributed systems\", weight: 1, phrases: [\"distributed systems\", \"software architecture\", \"event driven architecture\", \"high availability\", \"fault tolerance\", \"system design\"], keywords: [\"architecture\", \"reliability\", \"resilience\", \"scalability\", \"failover\"] },\n    { id: \"platform\", label: \"Cloud infrastructure and platform engineering\", weight: 1, phrases: [\"cloud infrastructure\", \"platform engineering\", \"infrastructure as code\", \"cloud platform\", \"internal developer platform\"], keywords: [\"aws\", \"azure\", \"kubernetes\", \"terraform\", \"serverless\", \"gcp\"] },\n    { id: \"ai-engineering\", label: \"AI agents and applied AI engineering\", weight: 1, phrases: [\"ai agents\", \"ai agent\", \"agent engineering\", \"retrieval augmented generation\", \"large language models\", \"machine learning\", \"applied ai\"], keywords: [\"agentic\", \"llm\", \"llms\", \"rag\"] },\n    { id: \"security\", label: \"Security and regulatory requirements\", weight: 0.7, phrases: [\"zero trust\", \"identity and access management\", \"regulatory compliance\", \"data privacy\", \"supply chain security\"], keywords: [\"security\", \"cybersecurity\", \"gdpr\", \"encryption\", \"authentication\", \"authorization\", \"compliance\"] }\n  ]\n};\nconst input = $input.first().json;\n// retry_urls is supplied only when the retry workflow calls this lab as a sub-workflow.\nconst retryUrls = Array.isArray(input.retry_urls) ? input.retry_urls.filter(url => typeof url === \"string\") : null;\nreturn [{ json: { relevance_profile: input.relevance_profile ?? defaultProfile, enriched_at: new Date().toISOString(), retry_urls: retryUrls } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        240
+      ],
+      "id": "22656665-74fa-4701-88c7-cbe94a763ba3",
+      "name": "Research Relevance Profile"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "research_articles",
+          "mode": "name"
+        },
+        "matchType": "=anyCondition",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        0
+      ],
+      "id": "29a0b7ad-55c9-4c41-9222-f55d2044f432",
+      "name": "Read Sample Rows"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "research_enrichment",
+          "mode": "name"
+        },
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true,
+        "resource": "row"
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        360,
+        240
+      ],
+      "id": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+      "name": "Read Enrichment Records",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const urlPattern = /^https?:\\/\\/[^\\x2f\\s?#]+(?:[\\x2f?#][^\\s]*)?$/i;\nconst normalizeUrl = value => typeof value === \"string\" ? value.trim() : \"\";\nconst enrichmentRecords = $(\"Read Enrichment Records\").all().map(item => item.json);\n// Rows written before last_attempt_at existed stored the attempt time in last_enriched_at.\nconst isLegacy = record => record.last_attempt_at == null;\nconst lastAttempted = new Map(enrichmentRecords\n  .filter(record => normalizeUrl(record.url))\n  .map(record => [normalizeUrl(record.url), new Date(isLegacy(record) ? record.last_enriched_at : record.last_attempt_at).getTime() || 0]));\nconst lastSuccess = new Map(enrichmentRecords\n  .filter(record => normalizeUrl(record.url))\n  .map(record => [normalizeUrl(record.url), isLegacy(record) && record.enrichment_status !== \"completed\" ? null : record.last_enriched_at ?? null]));\nconst previousAttempts = new Map(enrichmentRecords\n  .filter(record => normalizeUrl(record.url))\n  .map(record => [normalizeUrl(record.url), Number(record.attempt_count) || 0]));\n\nconst seen = new Set();\nconst validArticles = $(\"Read Sample Rows\").all()\n  .map(item => ({ ...item.json, url: normalizeUrl(item.json.url) }))\n  .filter(article => urlPattern.test(article.url) && !seen.has(article.url) && seen.add(article.url));\nconst retryUrls = $(\"Research Relevance Profile\").first().json.retry_urls;\nlet articles;\nif (Array.isArray(retryUrls)) {\n  const requested = new Set(retryUrls.map(normalizeUrl));\n  // A retry batch may be smaller than five; URLs no longer in the articles table are skipped.\n  articles = validArticles.filter(article => requested.has(article.url)).slice(0, 10);\n} else {\n  articles = validArticles\n    .sort((left, right) => (lastAttempted.get(left.url) ?? -1) - (lastAttempted.get(right.url) ?? -1))\n    .slice(0, 10);\n  if (articles.length < 5) {\n    throw new Error(`The articles table contains only ${articles.length} records with valid HTTP(S) URLs; at least 5 are required.`);\n  }\n}\n\nreturn articles.map(article => ({\n  json: {\n    url: article.url,\n    title: article.title,\n    source: article.source,\n    summary: article.summary,\n    author: article.author,\n    published_at: article.published_at,\n    categories: article.categories,\n    attempt_count: (previousAttempts.get(article.url) ?? 0) + 1,\n    previous_last_enriched_at: lastSuccess.get(article.url) ?? null\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "3cd54a44-d9c8-4daf-a9f0-64f4395101a2",
+      "name": "Select 5-10 Valid Articles"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        600,
+        240
+      ],
+      "id": "5b0e6f3a-2c4d-4e8f-9a1b-7c3d2e1f0a9b",
+      "name": "Loop Over Articles"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text",
+              "fullResponse": true,
+              "outputPropertyName": "html"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "id": "418d9ac3-fbd3-4747-8fd5-d76ca4c67f29",
+      "name": "Fetch Article HTML",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const article = $(\"Select 5-10 Valid Articles\").item.json;\nconst response = $json;\nconst rawError = response.error == null ? null : String(response.error.message ?? response.error);\nconst statusCode = [response.statusCode, response.error?.status, response.error?.statusCode, response.error?.response?.statusCode].find(value => Number.isInteger(value) && value >= 100 && value <= 599);\n// Message fallback is limited to n8n's \"<status> - <body>\" and axios's \"status code <status>\" formats.\nconst messageStatus = statusCode === undefined && rawError !== null ? rawError.match(/^([1-5]\\d\\d) - |\\bstatus code ([1-5]\\d\\d)\\b/) : null;\nconst httpStatusCode = statusCode ?? (messageStatus ? Number(messageStatus[1] ?? messageStatus[2]) : null);\nconst httpFetchSucceeded = rawError === null && httpStatusCode !== null && httpStatusCode >= 200 && httpStatusCode < 300;\nconst fetchStatus = httpFetchSucceeded ? \"success\" : httpStatusCode !== null ? \"http_error\" : \"transport_error\";\n// With Never Error ON, HTTP 4xx/5xx arrive as data (statusCode + body), not as an error object.\nconst bodySnippet = typeof response.html === \"string\" ? response.html.replace(/\\s+/g, \" \").trim().slice(0, 150) : \"\";\nconst errorText = rawError ?? (!httpFetchSucceeded && httpStatusCode !== null ? `${httpStatusCode} - ${bodySnippet || \"HTTP error response\"}` : null);\nconst lastError = errorText === null ? null : errorText.replace(/\\s+/g, \" \").slice(0, 200);\nconst lastAttemptAt = new Date().toISOString();\nreturn {\n  json: {\n    ...article,\n    html: httpFetchSucceeded && typeof response.html === \"string\" ? response.html : \"\",\n    httpStatusCode,\n    httpFetchSucceeded,\n    fetchStatus,\n    requestError: lastError,\n    last_error: lastError,\n    last_attempt_at: lastAttemptAt\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "id": "7062c1ea-75ac-4749-aef9-dd4d850d54ab",
+      "name": "Attach Article Context"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c1e0f9a2-84d0-41fb-8e53-6e9a1f2b7c01",
+              "leftValue": "={{ $json.httpFetchSucceeded === true && Number($json.httpStatusCode) >= 200 && Number($json.httpStatusCode) < 300 && typeof $json.html === 'string' }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1080,
+        120
+      ],
+      "id": "c1e0f9a2-84d0-41fb-8e53-6e9a1f2b7c02",
+      "name": "Check HTTP Fetch Result"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const article = $json;\nconst profileNode = $(\"Research Relevance Profile\").first().json;\nconst profile = profileNode.relevance_profile;\nconst lastError = article.last_error ?? article.requestError ?? \"Request failed\";\nconst requestError = article.httpStatusCode != null ? `HTTP ${article.httpStatusCode}` : lastError;\nreturn {\n  json: {\n    url: article.url,\n    fetchStatus: article.fetchStatus,\n    fetch_status: article.fetchStatus,\n    httpStatusCode: article.httpStatusCode ?? null,\n    httpFetchSucceeded: false,\n    http_fetch_succeeded: false,\n    requestError: lastError,\n    request_error: requestError,\n    last_error: lastError,\n    attempt_count: article.attempt_count ?? 1,\n    last_attempt_at: article.last_attempt_at ?? profileNode.enriched_at,\n    last_enriched_at: article.previous_last_enriched_at ?? null,\n    relevance_score: null,\n    technical_depth: null,\n    novelty: null,\n    llm_summary: null,\n    key_insights: \"[]\",\n    model: null,\n    prompt_version: null,\n    profile_version: `${profile.id}@${profile.version}`,\n    title: article.title ?? null,\n    source: article.source ?? null,\n    content_extracted: false,\n    enrichment_status: \"fetch_failed\",\n    baseline_score: null,\n    score_reasons: \"[]\",\n    relevance_source: \"none\",\n    relevance_rank: null,\n    relevance_reasons: \"[]\",\n    relevance_algorithm: \"strongest-topic-v1\",\n    http_status_code: article.httpStatusCode ?? null\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        360
+      ],
+      "id": "c2e0f9a2-84d0-41fb-8e53-6e9a1f2b7c03",
+      "name": "Mark Fetch Failed"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Persist Failure Status returns the saved row, which has fetch_status/enrichment_status but not fetchStatus.\nreturn $input.all().filter(item => item.json.enrichment_status !== \"fetch_failed\" && ![\"http_error\", \"transport_error\"].includes(item.json.fetchStatus ?? item.json.fetch_status));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        360
+      ],
+      "id": "c4e0f9a2-84d0-41fb-8e53-6e9a1f2b7c05",
+      "name": "Exclude Failed Fetches"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const article = $json;\nconst lastAttemptAt = article.last_attempt_at ?? $(\"Research Relevance Profile\").first().json.enriched_at;\nconst contentExtracted = article.content_extracted === true && typeof article.articleText === \"string\" && article.articleText.trim().length > 0;\nreturn {\n  json: {\n    ...article,\n    fetchStatus: \"success\",\n    fetch_status: \"success\",\n    httpFetchSucceeded: true,\n    http_fetch_succeeded: true,\n    content_extracted: contentExtracted,\n    enrichment_status: contentExtracted ? \"completed\" : \"extraction_failed\",\n    last_error: contentExtracted ? null : \"No useful article text could be extracted\",\n    last_attempt_at: lastAttemptAt,\n    // Only a completed enrichment advances last_enriched_at; otherwise the previous success is kept.\n    last_enriched_at: contentExtracted ? lastAttemptAt : article.previous_last_enriched_at ?? null,\n    http_status_code: article.httpStatusCode ?? null\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        180
+      ],
+      "id": "c5e0f9a2-84d0-41fb-8e53-6e9a1f2b7c06",
+      "name": "Set Enrichment Outcome"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "sourceData": "json",
+        "dataPropertyName": "html",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "documentTitle",
+              "cssSelector": "title",
+              "returnValue": "text",
+              "returnArray": false
+            },
+            {
+              "key": "metaDescription",
+              "cssSelector": "meta[name=\"description\"], meta[property=\"og:description\"]",
+              "returnValue": "attribute",
+              "attribute": "content",
+              "returnArray": false
+            },
+            {
+              "key": "metaAuthor",
+              "cssSelector": "meta[name=\"author\"], meta[property=\"article:author\"], meta[property=\"og:article:author\"]",
+              "returnValue": "attribute",
+              "attribute": "content",
+              "returnArray": false
+            },
+            {
+              "key": "mainArticleText",
+              "cssSelector": "={{ ($json.url.extractDomain() || '').toLowerCase() === 'aws.amazon.com' ? 'section.blog-post-content.lb-rtxt' : 'article' }}",
+              "returnValue": "text",
+              "skipSelectors": "script, style, nav, aside, footer, .related, .related-posts, .article-tags, .share",
+              "returnArray": false
+            }
+          ]
+        },
+        "options": {
+          "trimValues": true,
+          "cleanUpText": true
+        }
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "18f8de25-3598-4423-9eb3-6e8aaeed73e5",
+      "name": "Extract Article HTML"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const { html, ...article } = $(\"Attach Article Context\").item.json;\nconst extracted = $json;\nconst clean = value => typeof value === \"string\" ? value.replace(/\\u00a0/g, \" \").replace(/\\s+/g, \" \" ).trim() : \"\";\nconst rawArticleText = clean(extracted.mainArticleText);\nconst articleText = article.httpFetchSucceeded ? rawArticleText.slice(0, 12000) : \"\";\nconst fallbackText = [article.title, article.summary].map(clean).filter(Boolean).join(\" \");\nconst contentExtracted = article.httpFetchSucceeded === true && articleText.length > 0;\nconst scoreText = contentExtracted ? articleText : fallbackText;\nconst scoreRules = [\n  { name: \"Cloud infrastructure or platform engineering\", pattern: /\\b(?:cloud infrastructure|cloud platform|cloud computing|platform engineering|platform engineer|AWS|Amazon Web Services|Azure|Google Cloud|GCP|Kubernetes|K8s|Terraform|infrastructure as code|serverless|container platform)\\b/i },\n  { name: \"Architecture, distributed systems or reliability\", pattern: /\\b(?:architecture|architectural|distributed systems?|reliability|resilien(?:ce|t)|fault[- ]tolerant|high availability|multi[- ]region|multi[- ]AZ|failover|scalability)\\b/i },\n  { name: \"AI or agent engineering\", pattern: /\\b(?:AI|artificial intelligence|machine learning|ML|LLM|large language models?|agentic|AI agents?|generative AI|deep learning)\\b/i },\n  { name: \"Security or regulatory relevance\", pattern: /\\b(?:security|cybersecurity|vulnerabilities?|CVE-\\d|privacy|compliance|regulatory|encryption|authentication|authorization|zero trust|IAM|GDPR|SOC 2)\\b/i },\n  { name: \"Concrete technical implementation detail\", pattern: /\\b(?:API|SDK|HTTP|REST|SQL|database|schema|configuration|configure|source code|deploy(?:ment|ed|ing)?|implementation|workflow|pipeline|protocol|endpoint|command|benchmark|latency|throughput|instance|container|algorithm|version)\\b/i }\n];\nconst scoreReasons = scoreRules.filter(rule => rule.pattern.test(scoreText)).map(rule => `+2 ${rule.name}`);\nconst baselineScore = Math.min(10, scoreReasons.length * 2);\nconst scoreSource = contentExtracted ? \"full_content\" : fallbackText ? \"rss_title_summary\" : \"none\";\nconst enrichmentStatus = contentExtracted ? \"completed\" : \"extraction_failed\";\n\nreturn {\n  json: {\n    ...article,\n    documentTitle: clean(extracted.documentTitle) || article.title || \"\",\n    metaDescription: clean(extracted.metaDescription) || null,\n    author: clean(extracted.metaAuthor) || clean(article.author) || null,\n    articleText,\n    articleTextLength: rawArticleText.length,\n    articleTextTruncated: rawArticleText.length > 12000,\n    content_extracted: contentExtracted,\n    baseline_score: baselineScore,\n    score_reasons: scoreReasons,\n    score_source: scoreSource,\n    enrichment_status: enrichmentStatus,\n    enrichmentEligible: contentExtracted\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ],
+      "id": "7475f76c-bc73-4ab6-9f7a-fdbfeb0585d1",
+      "name": "Normalize Article Content"
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "rsScoringEngine1",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "url": "={{ $json.url }}",
+            "title": "={{ $json.title ?? \"\" }}",
+            "summary": "={{ $json.summary ?? \"\" }}",
+            "articleText": "={{ $json.articleText ?? \"\" }}",
+            "content_extracted": "={{ $json.content_extracted === true }}",
+            "relevance_profile": "={{ $(\"Research Relevance Profile\").first().json.relevance_profile }}",
+            "metadata": "={{ $json }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "articleText",
+              "displayName": "articleText",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "content_extracted",
+              "displayName": "content_extracted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            },
+            {
+              "id": "relevance_profile",
+              "displayName": "relevance_profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            },
+            {
+              "id": "metadata",
+              "displayName": "metadata",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1680,
+        0
+      ],
+      "id": "d64a1724-9734-4dfa-8ae6-5a24eeec59f1",
+      "name": "Score via Research Scoring Engine"
+    },
+    {
+      "parameters": {
+        "jsCode": "const profile = $(\"Research Relevance Profile\").first().json.relevance_profile;\nreturn $input.all().map((item, index) => ({\n  json: {\n    url: item.json.url,\n    title: item.json.title ?? null,\n    source: item.json.source ?? null,\n    baseline_score: item.json.baseline_score ?? null,\n    score_reasons: JSON.stringify(item.json.score_reasons ?? []),\n    content_extracted: item.json.content_extracted === true,\n    enrichment_status: item.json.enrichment_status,\n    http_status_code: item.json.httpStatusCode ?? null,\n    last_error: item.json.last_error ?? null,\n    attempt_count: item.json.attempt_count ?? 1,\n    last_attempt_at: item.json.last_attempt_at,\n    last_enriched_at: item.json.last_enriched_at ?? null,\n    relevance_score: item.json.relevance_source === \"none\" ? null : item.json.relevance_score,\n    technical_depth: null,\n    novelty: null,\n    llm_summary: null,\n    key_insights: \"[]\",\n    model: null,\n    prompt_version: null,\n    fetch_status: item.json.fetchStatus,\n    request_error: item.json.requestError == null ? null : item.json.httpStatusCode != null ? `HTTP ${item.json.httpStatusCode}` : String(item.json.requestError).replace(/\\s+/g, \" \").slice(0, 200),\n    http_fetch_succeeded: item.json.httpFetchSucceeded === true,\n    profile_version: `${profile.id}@${profile.version}`,\n    relevance_source: item.json.relevance_source,\n    relevance_rank: item.json.relevance_rank,\n    relevance_reasons: JSON.stringify(item.json.relevance_reasons ?? []),\n    relevance_algorithm: item.json.relevance_algorithm\n  },\n  pairedItem: { item: index }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2040,
+        0
+      ],
+      "id": "8f1c2d3e-4a5b-4c6d-9e7f-0a1b2c3d4e5f",
+      "name": "Prepare Result Record"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "research_enrichment",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "url",
+              "keyValue": "={{ $json.url }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "url": "={{ $json.url }}",
+            "title": "={{ $json.title }}",
+            "source": "={{ $json.source }}",
+            "baseline_score": "={{ $json.baseline_score }}",
+            "score_reasons": "={{ $json.score_reasons }}",
+            "content_extracted": "={{ $json.content_extracted }}",
+            "enrichment_status": "={{ $json.enrichment_status }}",
+            "http_status_code": "={{ $json.http_status_code }}",
+            "last_error": "={{ $json.last_error }}",
+            "attempt_count": "={{ $json.attempt_count }}",
+            "last_attempt_at": "={{ $json.last_attempt_at }}",
+            "last_enriched_at": "={{ $json.last_enriched_at }}",
+            "relevance_score": "={{ $json.relevance_score }}",
+            "technical_depth": "={{ $json.technical_depth }}",
+            "novelty": "={{ $json.novelty }}",
+            "llm_summary": "={{ $json.llm_summary }}",
+            "key_insights": "={{ $json.key_insights }}",
+            "model": "={{ $json.model }}",
+            "prompt_version": "={{ $json.prompt_version }}",
+            "fetch_status": "={{ $json.fetch_status }}",
+            "request_error": "={{ $json.request_error }}",
+            "http_fetch_succeeded": "={{ $json.http_fetch_succeeded }}",
+            "profile_version": "={{ $json.profile_version }}",
+            "relevance_source": "={{ $json.relevance_source }}",
+            "relevance_rank": "={{ $json.relevance_rank }}",
+            "relevance_reasons": "={{ $json.relevance_reasons }}",
+            "relevance_algorithm": "={{ $json.relevance_algorithm }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "baseline_score",
+              "displayName": "baseline_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "score_reasons",
+              "displayName": "score_reasons",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "content_extracted",
+              "displayName": "content_extracted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "enrichment_status",
+              "displayName": "enrichment_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "http_status_code",
+              "displayName": "http_status_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "attempt_count",
+              "displayName": "attempt_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_attempt_at",
+              "displayName": "last_attempt_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_enriched_at",
+              "displayName": "last_enriched_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_score",
+              "displayName": "relevance_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "technical_depth",
+              "displayName": "technical_depth",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "novelty",
+              "displayName": "novelty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "llm_summary",
+              "displayName": "llm_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "key_insights",
+              "displayName": "key_insights",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "model",
+              "displayName": "model",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "prompt_version",
+              "displayName": "prompt_version",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "fetch_status",
+              "displayName": "fetch_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "request_error",
+              "displayName": "request_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "http_fetch_succeeded",
+              "displayName": "http_fetch_succeeded",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "profile_version",
+              "displayName": "profile_version",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_source",
+              "displayName": "relevance_source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_rank",
+              "displayName": "relevance_rank",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_reasons",
+              "displayName": "relevance_reasons",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_algorithm",
+              "displayName": "relevance_algorithm",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {},
+        "resource": "row"
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2280,
+        0
+      ],
+      "id": "9a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "name": "Save Results"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "research_enrichment",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "url",
+              "keyValue": "={{ $json.url }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "url": "={{ $json.url }}",
+            "title": "={{ $json.title }}",
+            "source": "={{ $json.source }}",
+            "baseline_score": "={{ $json.baseline_score }}",
+            "score_reasons": "={{ $json.score_reasons }}",
+            "content_extracted": "={{ $json.content_extracted }}",
+            "enrichment_status": "={{ $json.enrichment_status }}",
+            "http_status_code": "={{ $json.http_status_code }}",
+            "last_error": "={{ $json.last_error }}",
+            "attempt_count": "={{ $json.attempt_count }}",
+            "last_attempt_at": "={{ $json.last_attempt_at }}",
+            "last_enriched_at": "={{ $json.last_enriched_at }}",
+            "relevance_score": "={{ $json.relevance_score }}",
+            "technical_depth": "={{ $json.technical_depth }}",
+            "novelty": "={{ $json.novelty }}",
+            "llm_summary": "={{ $json.llm_summary }}",
+            "key_insights": "={{ $json.key_insights }}",
+            "model": "={{ $json.model }}",
+            "prompt_version": "={{ $json.prompt_version }}",
+            "fetch_status": "={{ $json.fetch_status }}",
+            "request_error": "={{ $json.request_error }}",
+            "http_fetch_succeeded": "={{ $json.http_fetch_succeeded }}",
+            "profile_version": "={{ $json.profile_version }}",
+            "relevance_source": "={{ $json.relevance_source }}",
+            "relevance_rank": "={{ $json.relevance_rank }}",
+            "relevance_reasons": "={{ $json.relevance_reasons }}",
+            "relevance_algorithm": "={{ $json.relevance_algorithm }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "baseline_score",
+              "displayName": "baseline_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "score_reasons",
+              "displayName": "score_reasons",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "content_extracted",
+              "displayName": "content_extracted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "enrichment_status",
+              "displayName": "enrichment_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "http_status_code",
+              "displayName": "http_status_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "attempt_count",
+              "displayName": "attempt_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_attempt_at",
+              "displayName": "last_attempt_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_enriched_at",
+              "displayName": "last_enriched_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_score",
+              "displayName": "relevance_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "technical_depth",
+              "displayName": "technical_depth",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "novelty",
+              "displayName": "novelty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "llm_summary",
+              "displayName": "llm_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "key_insights",
+              "displayName": "key_insights",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "model",
+              "displayName": "model",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "prompt_version",
+              "displayName": "prompt_version",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "fetch_status",
+              "displayName": "fetch_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "request_error",
+              "displayName": "request_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "http_fetch_succeeded",
+              "displayName": "http_fetch_succeeded",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "profile_version",
+              "displayName": "profile_version",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_source",
+              "displayName": "relevance_source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_rank",
+              "displayName": "relevance_rank",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_reasons",
+              "displayName": "relevance_reasons",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "relevance_algorithm",
+              "displayName": "relevance_algorithm",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {},
+        "resource": "row"
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        360
+      ],
+      "id": "c3e0f9a2-84d0-41fb-8e53-6e9a1f2b7c04",
+      "name": "Persist Failure Status"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -240,
+        240
+      ],
+      "id": "d7a1c0e2-5b3f-4c8a-9e1d-2f6b7a8c9d01",
+      "name": "When Executed by Retry Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const scored = $input.all().map((item, index) => ({ json: item.json, pairedItem: { item: index } }));\nconst compareText = (left, right) => left < right ? -1 : left > right ? 1 : 0;\nscored.sort((left, right) => right.json.relevance_score - left.json.relevance_score || Number(right.json.relevance_source === \"full_content\") - Number(left.json.relevance_source === \"full_content\") || compareText(String(left.json.url ?? \"\"), String(right.json.url ?? \"\")) || compareText(JSON.stringify(left.json), JSON.stringify(right.json)));\n// Articles with no scoring text get no rank; ranks are positions within this batch, not confidence.\nlet rank = 0;\nreturn scored.map(item => ({ ...item, json: { ...item.json, relevance_rank: item.json.relevance_status === \"no_scoring_text\" ? null : ++rank } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        0
+      ],
+      "id": "f3b1c2d4-0005-4a5b-8c6d-7e8f9a0b1c05",
+      "name": "Rank Research Relevance"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [
+        [
+          {
+            "node": "Research Relevance Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Relevance Profile": {
+      "main": [
+        [
+          {
+            "node": "Read Sample Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sample Rows": {
+      "main": [
+        [
+          {
+            "node": "Read Enrichment Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Enrichment Records": {
+      "main": [
+        [
+          {
+            "node": "Select 5-10 Valid Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select 5-10 Valid Articles": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Articles": {
+      "main": [
+        [
+          {
+            "node": "Exclude Failed Fetches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Article HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exclude Failed Fetches": {
+      "main": [
+        [
+          {
+            "node": "Score via Research Scoring Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Article HTML": {
+      "main": [
+        [
+          {
+            "node": "Attach Article Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Article Context": {
+      "main": [
+        [
+          {
+            "node": "Check HTTP Fetch Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check HTTP Fetch Result": {
+      "main": [
+        [
+          {
+            "node": "Extract Article HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Fetch Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Fetch Failed": {
+      "main": [
+        [
+          {
+            "node": "Persist Failure Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Failure Status": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Article HTML": {
+      "main": [
+        [
+          {
+            "node": "Normalize Article Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Article Content": {
+      "main": [
+        [
+          {
+            "node": "Set Enrichment Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Result Record": {
+      "main": [
+        [
+          {
+            "node": "Save Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Enrichment Outcome": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Retry Workflow": {
+      "main": [
+        [
+          {
+            "node": "Research Relevance Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score via Research Scoring Engine": {
+      "main": [
+        [
+          {
+            "node": "Rank Research Relevance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank Research Relevance": {
+      "main": [
+        [
+          {
+            "node": "Prepare Result Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}

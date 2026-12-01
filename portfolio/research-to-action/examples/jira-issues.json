@@ -1,0 +1,423 @@
+{
+  "provenance": "Offline workflow replay with synthetic inputs and mocked Jira responses; issue keys are not live records.",
+  "issues": [
+    {
+      "key": "SCRUM-901",
+      "fields": {
+        "project": {
+          "key": "SCRUM",
+          "id": "10000",
+          "name": "Research Intelligence Lab"
+        },
+        "issuetype": {
+          "id": "10003",
+          "name": "Task",
+          "subtask": false
+        },
+        "summary": "Evaluate cloud policy simulation for the landing zone",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "--- n8n MANAGED SECTION START ---"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Research-Key: 92ef1133d05a7f5952ba257f7477b5a87fc5d2921c30e3a6a673fc38294cffb6"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Source URL: "
+                },
+                {
+                  "type": "text",
+                  "text": "https://example.com/research/policy-simulation",
+                  "marks": [
+                    {
+                      "type": "link",
+                      "attrs": {
+                        "href": "https://example.com/research/policy-simulation"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Source title: Cloud policy simulator"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Domain: cloud_platform | Action type: evaluate | Priority: medium"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Objective: Compare its policy coverage against our landing zone guardrails and recommend whether to pilot it."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Research rationale: The team can evaluate guardrail coverage before deciding whether a pilot is worthwhile."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Acceptance criteria:"
+                }
+              ]
+            },
+            {
+              "type": "bulletList",
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Compare at least three policy guardrails."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Identify dependent landing zone components."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Document a pilot recommendation and its trade-offs."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Owner policy: all domains assigned to Demo platform owner (initial lab rule)."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Due date policy: medium = 7 calendar days from 2026-11-18 (Europe/Stockholm)."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Generated: 2026-11-18T12:00:00.000Z"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "--- n8n MANAGED SECTION END ---"
+                }
+              ]
+            }
+          ]
+        },
+        "labels": [
+          "research-action"
+        ],
+        "assignee": {
+          "accountId": "demo-account",
+          "displayName": "Demo platform owner",
+          "active": true
+        },
+        "priority": {
+          "id": "3",
+          "name": "Medium"
+        },
+        "duedate": "2026-11-25",
+        "status": {
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "updated": "2026-11-18T12:00:00.000Z"
+      }
+    },
+    {
+      "key": "SCRUM-902",
+      "fields": {
+        "project": {
+          "key": "SCRUM",
+          "id": "10000",
+          "name": "Research Intelligence Lab"
+        },
+        "issuetype": {
+          "id": "10003",
+          "name": "Task",
+          "subtask": false
+        },
+        "summary": "Recommend a snapshot restore verification cadence",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "--- n8n MANAGED SECTION START ---"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Research-Key: 5ea25478d050b7da71bb1ecb6819efc3b55ae6157ce71f32d1dd8291b96830c7"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Source URL: "
+                },
+                {
+                  "type": "text",
+                  "text": "https://example.com/research/snapshot-restore",
+                  "marks": [
+                    {
+                      "type": "link",
+                      "attrs": {
+                        "href": "https://example.com/research/snapshot-restore"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Source title: Snapshot restore verification"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Domain: cloud_platform | Action type: prepare_recommendation | Priority: high"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Objective: Compare monthly and quarterly restore checks and recommend a cadence for a sandbox trial."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Research rationale: The documented recovery drill offers a concrete way to compare verification schedules."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Acceptance criteria:"
+                }
+              ]
+            },
+            {
+              "type": "bulletList",
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Compare two verification schedules."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Define success metrics for a restore drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Record a recommended cadence and rationale."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Owner policy: all domains assigned to Demo platform owner (initial lab rule)."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Due date policy: high = 3 calendar days from 2026-11-18 (Europe/Stockholm)."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Generated: 2026-11-18T12:00:00.000Z"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "--- n8n MANAGED SECTION END ---"
+                }
+              ]
+            }
+          ]
+        },
+        "labels": [
+          "research-action"
+        ],
+        "assignee": {
+          "accountId": "demo-account",
+          "displayName": "Demo platform owner",
+          "active": true
+        },
+        "priority": {
+          "id": "1",
+          "name": "High"
+        },
+        "duedate": "2026-11-21",
+        "status": {
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "updated": "2026-11-18T12:00:00.000Z"
+      }
+    }
+  ]
+}

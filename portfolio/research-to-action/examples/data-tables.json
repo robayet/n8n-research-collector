@@ -1,0 +1,262 @@
+{
+  "research_articles": [
+    {
+      "name": "url",
+      "type": "string"
+    },
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "source",
+      "type": "string"
+    },
+    {
+      "name": "summary",
+      "type": "string"
+    },
+    {
+      "name": "author",
+      "type": "string"
+    },
+    {
+      "name": "published_at",
+      "type": "string"
+    },
+    {
+      "name": "categories",
+      "type": "string"
+    }
+  ],
+  "research_enrichment": [
+    {
+      "name": "url",
+      "type": "string"
+    },
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "source",
+      "type": "string"
+    },
+    {
+      "name": "baseline_score",
+      "type": "number"
+    },
+    {
+      "name": "score_reasons",
+      "type": "string"
+    },
+    {
+      "name": "content_extracted",
+      "type": "boolean"
+    },
+    {
+      "name": "enrichment_status",
+      "type": "string"
+    },
+    {
+      "name": "http_status_code",
+      "type": "number"
+    },
+    {
+      "name": "last_error",
+      "type": "string"
+    },
+    {
+      "name": "attempt_count",
+      "type": "number"
+    },
+    {
+      "name": "last_attempt_at",
+      "type": "string"
+    },
+    {
+      "name": "last_enriched_at",
+      "type": "string"
+    },
+    {
+      "name": "relevance_score",
+      "type": "number"
+    },
+    {
+      "name": "technical_depth",
+      "type": "number"
+    },
+    {
+      "name": "novelty",
+      "type": "number"
+    },
+    {
+      "name": "llm_summary",
+      "type": "string"
+    },
+    {
+      "name": "key_insights",
+      "type": "string"
+    },
+    {
+      "name": "model",
+      "type": "string"
+    },
+    {
+      "name": "prompt_version",
+      "type": "string"
+    },
+    {
+      "name": "fetch_status",
+      "type": "string"
+    },
+    {
+      "name": "request_error",
+      "type": "string"
+    },
+    {
+      "name": "profile_version",
+      "type": "string"
+    },
+    {
+      "name": "http_fetch_succeeded",
+      "type": "boolean"
+    },
+    {
+      "name": "relevance_source",
+      "type": "string"
+    },
+    {
+      "name": "relevance_rank",
+      "type": "number"
+    },
+    {
+      "name": "relevance_reasons",
+      "type": "string"
+    },
+    {
+      "name": "relevance_algorithm",
+      "type": "string"
+    }
+  ],
+  "research_action_audit": [
+    {
+      "name": "audit_id",
+      "type": "string"
+    },
+    {
+      "name": "execution_id",
+      "type": "string"
+    },
+    {
+      "name": "workflow_id",
+      "type": "string"
+    },
+    {
+      "name": "recipient",
+      "type": "string"
+    },
+    {
+      "name": "status",
+      "type": "string"
+    },
+    {
+      "name": "created_at",
+      "type": "string"
+    },
+    {
+      "name": "updated_at",
+      "type": "string"
+    },
+    {
+      "name": "preview_json",
+      "type": "string"
+    },
+    {
+      "name": "decision",
+      "type": "string"
+    },
+    {
+      "name": "responded_at",
+      "type": "string"
+    },
+    {
+      "name": "revalidation_json",
+      "type": "string"
+    },
+    {
+      "name": "jira_results",
+      "type": "string"
+    },
+    {
+      "name": "last_error",
+      "type": "string"
+    }
+  ],
+  "research_action_log": [
+    {
+      "name": "action_key",
+      "type": "string"
+    },
+    {
+      "name": "source_url",
+      "type": "string"
+    },
+    {
+      "name": "action_title",
+      "type": "string"
+    },
+    {
+      "name": "operation",
+      "type": "string"
+    },
+    {
+      "name": "action_status",
+      "type": "string"
+    },
+    {
+      "name": "jira_issue_key",
+      "type": "string"
+    },
+    {
+      "name": "jira_issue_url",
+      "type": "string"
+    },
+    {
+      "name": "owner_account_id",
+      "type": "string"
+    },
+    {
+      "name": "owner_mapping_account_id",
+      "type": "string"
+    },
+    {
+      "name": "priority",
+      "type": "string"
+    },
+    {
+      "name": "due_date",
+      "type": "string"
+    },
+    {
+      "name": "approval_status",
+      "type": "string"
+    },
+    {
+      "name": "execution_id",
+      "type": "string"
+    },
+    {
+      "name": "created_at",
+      "type": "string"
+    },
+    {
+      "name": "updated_at",
+      "type": "string"
+    },
+    {
+      "name": "last_error",
+      "type": "string"
+    }
+  ]
+}

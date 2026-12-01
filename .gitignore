@@ -8,3 +8,5 @@ node_modules/
 
 *.pem
 *.key
+*.zip
+.demo-*.mp4*

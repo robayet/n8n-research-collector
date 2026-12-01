@@ -1,0 +1,130 @@
+{
+  "name": "Research Scoring Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "url",
+              "type": "string"
+            },
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "summary",
+              "type": "string"
+            },
+            {
+              "name": "articleText",
+              "type": "string"
+            },
+            {
+              "name": "content_extracted",
+              "type": "boolean"
+            },
+            {
+              "name": "relevance_profile",
+              "type": "object"
+            },
+            {
+              "name": "metadata",
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f3b1c2d4-0001-4a5b-8c6d-7e8f9a0b1c01",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const urlPattern = /^https?:\\/\\/[^\\x2f\\s?#]+(?:[\\x2f?#][^\\s]*)?$/i;\nreturn $input.all().map((item, index) => {\n  const input = item.json;\n  const problems = [];\n  if (typeof input.url !== \"string\" || !urlPattern.test(input.url.trim())) problems.push(\"url must be an http(s) URL\");\n  for (const field of [\"title\", \"summary\", \"articleText\"]) {\n    if (typeof input[field] !== \"string\") problems.push(`${field} must be a string`);\n  }\n  if (typeof input.content_extracted !== \"boolean\") problems.push(\"content_extracted must be a boolean\");\n  if (!input.relevance_profile || typeof input.relevance_profile !== \"object\") problems.push(\"relevance_profile must be an object\");\n  if (input.metadata != null && (typeof input.metadata !== \"object\" || Array.isArray(input.metadata))) problems.push(\"metadata must be an object\");\n  if (problems.length) throw new Error(`Research Scoring Engine input ${index}: ${problems.join(\"; \")}`);\n  const hasArticleText = input.content_extracted && input.articleText.trim().length > 0;\n  const hasFallback = input.title.trim().length > 0 || input.summary.trim().length > 0;\n  // Items without any text are still scored so the caller receives relevance_status \"no_scoring_text\".\n  const scoringInput = hasArticleText ? \"article_text\" : hasFallback ? \"fallback_summary\" : \"none\";\n  return { json: { ...input, url: input.url.trim(), scoring_input: scoringInput }, pairedItem: { item: index } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "f3b1c2d4-0002-4a5b-8c6d-7e8f9a0b1c02",
+      "name": "Validate Input"
+    },
+    {
+      "parameters": {
+        "jsCode": "const normalize = value => typeof value === \"string\" ? value.normalize(\"NFKC\").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, \" \").trim() : \"\";\nconst maximumWeights = new Map();\nconst checkProfile = profile => {\n  const cacheKey = JSON.stringify(profile ?? null);\n  if (maximumWeights.has(cacheKey)) return maximumWeights.get(cacheKey);\n  if (!profile || typeof profile.id !== \"string\" || !profile.id.trim() || typeof profile.version !== \"string\" || !profile.version.trim() || !Array.isArray(profile.topics) || profile.topics.length === 0 || (profile.query != null && typeof profile.query !== \"string\")) {\n    throw new Error(\"A relevance profile requires an id, version, nonempty topics and an optional query string.\");\n  }\n  const topicIds = new Set();\n  for (const topic of profile.topics) {\n    if (!topic || typeof topic.id !== \"string\" || !topic.id.trim() || topicIds.has(topic.id) || typeof topic.label !== \"string\" || !topic.label.trim() || !Number.isFinite(topic.weight) || topic.weight <= 0 || topic.weight > 1 || !Array.isArray(topic.phrases) || !Array.isArray(topic.keywords) || topic.phrases.length + topic.keywords.length === 0 || [...topic.phrases, ...topic.keywords].some(term => typeof term !== \"string\" || !normalize(term))) {\n      throw new Error(\"Each relevance topic requires a unique id, label, weight in (0, 1], and nonempty phrase or keyword rules.\");\n    }\n    topicIds.add(topic.id);\n  }\n  const maximumWeight = Math.max(...profile.topics.map(topic => topic.weight));\n  maximumWeights.set(cacheKey, maximumWeight);\n  return maximumWeight;\n};\nreturn $input.all().map((item, index) => {\n  const profile = item.json.relevance_profile;\n  const maximumWeight = checkProfile(profile);\n  const article = item.json;\n  const hasContent = article.content_extracted === true && normalize(article.articleText).length > 0;\n  const fields = hasContent\n    ? [{ field: \"title\", text: normalize(article.title) }, { field: \"articleText\", text: normalize(article.articleText) }]\n    : [{ field: \"title\", text: normalize(article.title) }, { field: \"summary\", text: normalize(article.summary) }];\n  const source = hasContent ? \"full_content\" : fields.some(field => field.text) ? \"rss_title_summary\" : \"none\";\n  const topicScores = profile.topics.map(topic => {\n    const evidence = [];\n    for (const field of fields) {\n      for (const ruleType of [\"phrases\", \"keywords\"]) {\n        const strength = ruleType === \"phrases\" ? (field.field === \"title\" ? 1 : 0.8) : (field.field === \"title\" ? 0.5 : 0.25);\n        const seen = new Set();\n        for (const term of topic[ruleType]) {\n          const normalizedTerm = normalize(term);\n          if (!seen.has(normalizedTerm) && (` ${field.text} `).includes(` ${normalizedTerm} `)) {\n            evidence.push({ field: field.field, term, rule_type: ruleType, strength });\n            seen.add(normalizedTerm);\n          }\n        }\n      }\n    }\n    const strength = Math.max(0, ...evidence.map(match => match.strength));\n    return { topic_id: topic.id, label: topic.label, weight: topic.weight, score: Math.round(100 * topic.weight * strength / maximumWeight), evidence };\n  });\n  const score = Math.max(...topicScores.map(topic => topic.score));\n  return {\n    json: {\n      ...article,\n      relevance_score: score,\n      relevance_topics: topicScores,\n      relevance_reasons: topicScores.filter(topic => topic.evidence.length > 0).map(topic => ({ topic_id: topic.topic_id, score: topic.score, evidence: topic.evidence })),\n      relevance_source: source,\n      relevance_status: source === \"none\" ? \"no_scoring_text\" : score > 0 ? \"matched\" : \"no_rule_match\",\n      relevance_profile: profile,\n      relevance_algorithm: \"strongest-topic-v1\"\n    },\n    pairedItem: { item: index }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "f3b1c2d4-0003-4a5b-8c6d-7e8f9a0b1c03",
+      "name": "Score Research Relevance"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, index) => {\n  const { metadata, title, summary, articleText, content_extracted, ...scored } = item.json;\n  return {\n    json: {\n      ...(metadata ?? {}),\n      url: scored.url,\n      relevance_score: scored.relevance_score,\n      relevance_status: scored.relevance_status,\n      relevance_source: scored.relevance_source,\n      relevance_reasons: scored.relevance_reasons,\n      relevance_topics: scored.relevance_topics,\n      relevance_profile: scored.relevance_profile,\n      relevance_algorithm: scored.relevance_algorithm,\n      scoring_input: scored.scoring_input\n    },\n    pairedItem: { item: index }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "id": "f3b1c2d4-0004-4a5b-8c6d-7e8f9a0b1c04",
+      "name": "Return Structured Result"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Score Research Relevance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Research Relevance": {
+      "main": [
+        [
+          {
+            "node": "Return Structured Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

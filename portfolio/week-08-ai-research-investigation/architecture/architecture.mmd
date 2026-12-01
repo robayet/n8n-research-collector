@@ -1,0 +1,18 @@
+flowchart TD
+    Client["Client / API Request"] -->|"POST + Header Auth"| Webhook["Webhook + Deterministic Request Validation"]
+    Webhook -->|"Invalid (400)"| Resp400["Respond HTTP 400"]
+    Webhook -->|"Valid"| Agent["AI Research Investigation Agent (Max 5 Iterations)"]
+    Claude["Anthropic Chat Model (Lower-Cost Tier)"] -.->|"ai_languageModel"| Agent
+    Parser["Structured Output Parser (JSON Schema)"] -.->|"ai_outputParser"| Agent
+    Tool1["Tool 1: Search Research Corpus (Read-Only)"] -.->|"ai_tool"| Agent
+    Tool2["Tool 2: Fetch Source Evidence (Controlled GET)"] -.->|"ai_tool"| Agent
+    Tool1 -->|"Read (limit 500)"| Articles[("research_articles")]
+    Tool2 -->|"Exact URL check"| Articles
+    Tool2 -->|"HTTPS + SSRF guard -> HTTP GET -> HTML Extract (<= 4,000 chars)"| Sources[("w8_investigation_sources")]
+    Agent -->|"Structured Report"| GetSources["Get Investigation Sources"]
+    Sources --> GetSources
+    GetSources --> Validator["Deterministic Citation & Evidence Validator"]
+    Validator -->|"Invalid / Unretrieved URL (422)"| Resp422["Respond HTTP 422"]
+    Validator -->|"Verified"| Markdown["Generate Markdown + JSON Report"]
+    Markdown --> Audit[("research_investigations")]
+    Audit --> Resp200["Respond HTTP 200 (JSON + Markdown)"]

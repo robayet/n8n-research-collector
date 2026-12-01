@@ -1,0 +1,100 @@
+{
+  "name": "W8 Tool - Search Research Corpus",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query",
+              "type": "string"
+            },
+            {
+              "name": "max_results",
+              "type": "number"
+            },
+            {
+              "name": "published_after",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "w8-search-trigger-0001",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "research_articles",
+          "mode": "name"
+        },
+        "returnAll": false,
+        "limit": 500
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        0
+      ],
+      "id": "w8-search-get-articles-0002",
+      "name": "Get Research Articles",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('When Executed by Another Workflow').first().json ?? {};\nconst rawRows = $input.all().map(item => item.json).filter(row => row && typeof row === 'object' && typeof row.url === 'string' && row.url.trim().length > 0);\n\nconst query = String(request.query ?? '').trim();\nconst rawMax = Number(request.max_results);\nconst maxResults = Number.isFinite(rawMax) ? Math.min(5, Math.max(1, Math.trunc(rawMax))) : 5;\nconst publishedAfterRaw = String(request.published_after ?? '').trim();\nlet cutoff = null;\nif (publishedAfterRaw) {\n  cutoff = Date.parse(publishedAfterRaw);\n  if (Number.isNaN(cutoff)) {\n    throw new Error(`Invalid published_after ISO date: ${publishedAfterRaw}`);\n  }\n}\n\nconst stopWords = new Set([\n  'the', 'and', 'for', 'with', 'from', 'what', 'how', 'are', 'into', 'about',\n  'that', 'this', 'your', 'their', 'have', 'been', 'will', 'can', 'does', 'not'\n]);\n\nconst tokenize = value => {\n  const text = String(value ?? '').normalize('NFKC').toLowerCase();\n  const rawTokens = text.match(/[a-z0-9][a-z0-9+#.-]{1,}/g) || [];\n  const expanded = new Set();\n  for (const token of rawTokens) {\n    const cleaned = token.replace(/^[.-]+|[.-]+$/g, '');\n    if (cleaned.length >= 2) expanded.add(cleaned);\n    if (cleaned.includes('-') || cleaned.includes('.')) {\n      for (const part of cleaned.split(/[.-]+/)) {\n        if (part.length >= 2) expanded.add(part);\n      }\n    }\n  }\n  return expanded;\n};\n\nconst terms = [...tokenize(query)].filter(term => !stopWords.has(term));\n\nconst isValidHttpsUrl = raw => {\n  const s = String(raw ?? '').trim();\n  if (!s || s.length > 2048 || /[\\s\\x00-\\x1f\\x7f\\\\<>\"']/.test(s)) return false;\n  const m = /^https:\\/\\/([^/?#]+)(?:[/?#]|$)/i.exec(s);\n  if (!m) return false;\n  const authority = m[1];\n  if (authority.includes('@')) return false;\n  return authority.length > 0;\n};\n\n// Deduplicate by trimmed URL, preferring newest published_at first.\nconst byUrl = new Map();\nconst sortedRows = [...rawRows].sort((a, b) => {\n  const ta = Date.parse(String(a.published_at ?? ''));\n  const tb = Date.parse(String(b.published_at ?? ''));\n  const aValid = !Number.isNaN(ta);\n  const bValid = !Number.isNaN(tb);\n  if (aValid && bValid && ta !== tb) return tb - ta;\n  if (aValid !== bValid) return aValid ? -1 : 1;\n  return String(a.url ?? '').trim().localeCompare(String(b.url ?? '').trim());\n});\n\nfor (const row of sortedRows) {\n  const url = String(row.url ?? '').trim();\n  if (!isValidHttpsUrl(url) || byUrl.has(url)) continue;\n  byUrl.set(url, { ...row, url });\n}\n\nconst candidates = [...byUrl.values()].filter(row => {\n  if (cutoff === null || !row.published_at) return true;\n  const date = Date.parse(String(row.published_at));\n  return Number.isNaN(date) || date >= cutoff;\n});\n\nconst matches = terms.length === 0 ? [] : candidates\n  .map(row => {\n    const titleTokens = tokenize(row.title);\n    const categoriesText = Array.isArray(row.categories) ? row.categories.join(' ') : String(row.categories ?? '');\n    const categoryTokens = tokenize(categoriesText);\n    const summaryTokens = tokenize(row.summary);\n    const matchedTerms = [];\n    let score = 0;\n    for (const term of terms) {\n      let termScore = 0;\n      if (titleTokens.has(term)) termScore += 3;\n      if (categoryTokens.has(term)) termScore += 2;\n      if (summaryTokens.has(term)) termScore += 1;\n      if (termScore > 0) {\n        score += termScore;\n        matchedTerms.push(term);\n      }\n    }\n    return {\n      url: row.url,\n      title: String(row.title ?? '').trim(),\n      source: String(row.source ?? '').trim(),\n      published_at: String(row.published_at ?? '').trim(),\n      summary: String(row.summary ?? '').trim(),\n      categories: categoriesText.trim(),\n      relevance_score: score,\n      matched_terms: matchedTerms\n    };\n  })\n  .filter(row => row.relevance_score > 0)\n  .sort((a, b) => {\n    if (b.relevance_score !== a.relevance_score) return b.relevance_score - a.relevance_score;\n    const ta = Date.parse(a.published_at);\n    const tb = Date.parse(b.published_at);\n    const aValid = !Number.isNaN(ta);\n    const bValid = !Number.isNaN(tb);\n    if (aValid && bValid && ta !== tb) return tb - ta;\n    if (aValid !== bValid) return aValid ? -1 : 1;\n    return a.url.localeCompare(b.url);\n  })\n  .slice(0, maxResults);\n\nreturn [{\n  json: {\n    query,\n    published_after: publishedAfterRaw,\n    max_results: maxResults,\n    corpus_considered: candidates.length,\n    total_matches: matches.length,\n    matches\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "id": "w8-search-score-0003",
+      "name": "Score and Rank Corpus Matches"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get Research Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Research Articles": {
+      "main": [
+        [
+          {
+            "node": "Score and Rank Corpus Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

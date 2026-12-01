@@ -1,0 +1,322 @@
+{
+  "version": 1,
+  "run_id": "3fcc85cff4d84101b86d51467be9279e",
+  "jira_base": "https://robayetcse.atlassian.net",
+  "label": "week7-3fcc85cff4d84101b86d51467be9279e",
+  "prefix": "[Week7 3fcc85cf]",
+  "started_at": "2026-11-18T21:01:07.053Z",
+  "executed_at": "2026-11-18T21:01:07.056Z",
+  "environment": {
+    "node": "v26.13.1",
+    "n8n_health": "PASS",
+    "infrastructure": "existing n8n server + live Jira; no container provisioning"
+  },
+  "project": {
+    "key": "SCRUM",
+    "id": "10000"
+  },
+  "owner_account_id": "712020:af6d97ae-6f22-4dfa-a6ce-8b246dd57b28",
+  "task_type_id": "10003",
+  "medium_priority_id": "3",
+  "project_id": "ELddPfu9Xw2kOiXs",
+  "production": {
+    "id": "ieaftl5YE8o8AftY",
+    "fingerprint": "440a6fbf2c3eaba73d494322bb44e342f91744f8b1b1ac03f4888d3c0abf6c0d"
+  },
+  "protected": {
+    "SCRUM-1": {
+      "fingerprint": "6774dcbe8a360711a7a905683928cf39c866d0003d286cc845e037c73d8d1b12",
+      "updated": "2026-11-16T16:42:31.787+0100"
+    },
+    "SCRUM-2": {
+      "fingerprint": "9971e73f04a31bf9f5f85bba6db5004980d82c381412ea2609c3dd9a4ffccb69",
+      "updated": "2026-11-16T16:42:31.941+0100"
+    }
+  },
+  "tables": {
+    "research_articles": {
+      "id": "hzmzpWZcYBOqcZlY",
+      "name": "research_articles_week7_3fcc85cff4d84101b86d51467be9279e"
+    },
+    "research_enrichment": {
+      "id": "dCpjDnm3YhcXZjhx",
+      "name": "research_enrichment_week7_3fcc85cff4d84101b86d51467be9279e"
+    },
+    "research_action_audit": {
+      "id": "vFTiEK1PpJd8opC5",
+      "name": "research_action_audit_week7_3fcc85cff4d84101b86d51467be9279e"
+    },
+    "research_action_log": {
+      "id": "Hv0j0WGDeFu2gEGJ",
+      "name": "research_action_log_week7_3fcc85cff4d84101b86d51467be9279e"
+    }
+  },
+  "issues": {},
+  "groups": {
+    "main": {
+      "source_url": "https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/main",
+      "action_key": "84fa89bb2f49b69f7724077cc92481a41f0a2ee06bfdc686d59e4585dcefdf08"
+    },
+    "rejection": {
+      "source_url": "https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/rejection",
+      "action_key": "8bf8f7b0f42f2b5226d24138329e4d997fad15ac7e6dfbb8ce9cbffd79266fac"
+    },
+    "invalid": {
+      "source_url": "https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/invalid",
+      "action_key": "031a21acc0475c0b45684c3f24c5d24a5cb90c095f2f9e70d92ac9d034d5f38e"
+    },
+    "duplicate": {
+      "source_url": "https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/duplicate",
+      "action_key": "c87a56285b78491995a0a1b65342d552e1a57179f176e6fd7d2377b8be07367b"
+    },
+    "stale": {
+      "source_url": "https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/stale",
+      "action_key": "ad666d24ce451d5f88b29fc64ee8add9af29fe986878fe43203d9a66c4406b6a"
+    },
+    "timeout": {
+      "source_url": "https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/timeout",
+      "action_key": "e07781358b19aedfc7525dad26e644d65f9afbd3a37e2f7cdf15bd79bf5b1dbe"
+    }
+  },
+  "stages": [
+    {
+      "name": "create",
+      "group": "main",
+      "prepared_at": "2026-11-18T21:01:18.437Z",
+      "baseline_execution_id": "0",
+      "before": {},
+      "workflow_id": "nK5c7bChSovLFxIo",
+      "collected": false,
+      "execution_id": "347",
+      "execution_status": "error",
+      "workflow_create_attempts": 1,
+      "workflow_update_attempts": 0,
+      "collection_error": "Unexpected execution outcome; inspect execution 347: Bad request - please check your parameters\n\n'error' !== 'success'\n",
+      "exit_code": 1,
+      "issue_keys": [],
+      "action_log": {
+        "id": 1,
+        "createdAt": "2026-11-18T21:04:04.491Z",
+        "updatedAt": "2026-11-18T21:04:07.248Z",
+        "action_key": "84fa89bb2f49b69f7724077cc92481a41f0a2ee06bfdc686d59e4585dcefdf08",
+        "source_url": "https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/main",
+        "action_title": "[Week7 3fcc85cf] Evaluate cloud roadmap main",
+        "operation": "Create",
+        "action_status": "FAILED",
+        "jira_issue_key": "",
+        "jira_issue_url": "",
+        "owner_account_id": "712020:af6d97ae-6f22-4dfa-a6ce-8b246dd57b28",
+        "owner_mapping_account_id": "",
+        "priority": "Medium",
+        "due_date": "2026-11-25",
+        "approval_status": "Approved",
+        "execution_id": "347",
+        "created_at": "2026-11-18T21:04:04.415Z",
+        "updated_at": "2026-11-18T21:04:07.234Z",
+        "last_error": "No exact Jira match after uncertain create; search indexing may lag. Establish absence manually before a newly approved retry; manual reconciliation required; do not retry failed mutation nodes"
+      },
+      "batch_audit": {
+        "id": 1,
+        "createdAt": "2026-11-18T21:04:04.527Z",
+        "updatedAt": "2026-11-18T21:04:05.353Z",
+        "audit_id": "nK5c7bChSovLFxIo:347",
+        "execution_id": "347",
+        "workflow_id": "nK5c7bChSovLFxIo",
+        "recipient": "robayet.cse@gmail.com",
+        "status": "execution_started",
+        "created_at": "2026-11-18T21:04:04.436Z",
+        "updated_at": "2026-11-18T21:04:05.337Z",
+        "preview_json": "[{\"action_log_created_at\":\"2026-11-18T21:04:04.415Z\",\"previous_owner_mapping_account_id\":\"\",\"owner_mapping_account_id\":\"712020:af6d97ae-6f22-4dfa-a6ce-8b246dd57b28\",\"action_key\":\"84fa89bb2f49b69f7724077cc92481a41f0a2ee06bfdc686d59e4585dcefdf08\",\"source_url\":\"https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/main\",\"action_title\":\"[Week7 3fcc85cf] Evaluate cloud roadmap main\",\"domain\":\"cloud_platform\",\"action_type\":\"evaluate\",\"priority\":\"medium\",\"source_title\":\"[Week7 3fcc85cf] Cloud platform research main\",\"action_description\":\"Assess the documented capability and recommend whether the platform roadmap should change.\",\"rationale\":\"The supplied synthetic research describes a cloud platform capability relevant to the roadmap.\",\"acceptance_criteria\":[\"Document at least three potential platform impacts.\",\"Identify the dependencies of each impacted component.\",\"Publish a recommendation with evidence and trade-offs.\"],\"operation\":\"create\",\"issue_key\":null,\"reason\":\"No existing issue has this Research-Key\",\"owner_policy\":{\"rule\":\"owner_by_domain (all domains -> current Jira user)\",\"account_id\":\"712020:af6d97ae-6f22-4dfa-a6ce-8b246dd57b28\",\"display_name\":\"Robayet Nasim\",\"source\":\"assigned_by_rule\"},\"due_date_policy\":{\"rule\":\"priority_calendar_days\",\"timezone\":\"Europe/Stockholm\",\"days\":7,\"execution_date\":\"2026-11-18\",\"due_date\":\"2026-11-25\",\"source\":\"assigned_by_rule\"},\"jira_request\":{\"method\":\"POST\",\"path\":\"/rest/api/3/issue\",\"body\":{\"fields\":{\"project\":{\"id\":\"10000\"},\"issuetype\":{\"id\":\"10003\"},\"summary\":\"[Week7 3fcc85cf] Evaluate cloud roadmap main\",\"description\":{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"--- n8n MANAGED SECTION START ---\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Research-Key: 84fa89bb2f49b69f7724077cc92481a41f0a2ee06bfdc686d59e4585dcefdf08\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Source URL: \"},{\"type\":\"text\",\"text\":\"https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/main\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/main\"}}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Source title: [Week7 3fcc85cf] Cloud platform research main\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Domain: cloud_platform | Action type: evaluate | Priority: medium\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Objective: Assess the documented capability and recommend whether the platform roadmap should change.\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Research rationale: The supplied synthetic research describes a cloud platform capability relevant to the roadmap.\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Acceptance criteria:\"}]},{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Document at least three potential platform impacts.\"}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Identify the dependencies of each impacted component.\"}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Publish a recommendation with evidence and trade-offs.\"}]}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Owner policy: all domains assigned to Robayet Nasim (initial lab rule).\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Due date policy: medium = 7 calendar days from 2026-11-18 (Europe/Stockholm).\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Generated: 2026-11-18T21:01:07.056Z\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"--- n8n MANAGED SECTION END ---\"}]}]},\"labels\":[\"research-action\"],\"assignee\":{\"accountId\":\"712020:af6d97ae-6f22-4dfa-a6ce-8b246dd57b28\"},\"priority\":{\"id\":\"3\"},\"duedate\":\"2026-11-25\"}}}}]",
+        "decision": "approved",
+        "responded_at": "2026-11-18T21:04:04.572Z",
+        "revalidation_json": "{\"checked_at\":\"2026-11-18T21:04:05.321Z\",\"actions\":[{\"action_log_created_at\":\"2026-11-18T21:04:04.415Z\",\"previous_owner_mapping_account_id\":\"\",\"owner_mapping_account_id\":\"712020:af6d97ae-6f22-4dfa-a6ce-8b246dd57b28\",\"action_key\":\"84fa89bb2f49b69f7724077cc92481a41f0a2ee06bfdc686d59e4585dcefdf08\",\"source_url\":\"https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/main\",\"action_title\":\"[Week7 3fcc85cf] Evaluate cloud roadmap main\",\"domain\":\"cloud_platform\",\"action_type\":\"evaluate\",\"priority\":\"medium\",\"source_title\":\"[Week7 3fcc85cf] Cloud platform research main\",\"action_description\":\"Assess the documented capability and recommend whether the platform roadmap should change.\",\"rationale\":\"The supplied synthetic research describes a cloud platform capability relevant to the roadmap.\",\"acceptance_criteria\":[\"Document at least three potential platform impacts.\",\"Identify the dependencies of each impacted component.\",\"Publish a recommendation with evidence and trade-offs.\"],\"operation\":\"create\",\"issue_key\":null,\"reason\":\"No existing issue has this Research-Key\",\"owner_policy\":{\"rule\":\"owner_by_domain (all domains -> current Jira user)\",\"account_id\":\"712020:af6d97ae-6f22-4dfa-a6ce-8b246dd57b28\",\"display_name\":\"Robayet Nasim\",\"source\":\"assigned_by_rule\"},\"due_date_policy\":{\"rule\":\"priority_calendar_days\",\"timezone\":\"Europe/Stockholm\",\"days\":7,\"execution_date\":\"2026-11-18\",\"due_date\":\"2026-11-25\",\"source\":\"assigned_by_rule\"},\"jira_request\":{\"method\":\"POST\",\"path\":\"/rest/api/3/issue\",\"body\":{\"fields\":{\"project\":{\"id\":\"10000\"},\"issuetype\":{\"id\":\"10003\"},\"summary\":\"[Week7 3fcc85cf] Evaluate cloud roadmap main\",\"description\":{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"--- n8n MANAGED SECTION START ---\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Research-Key: 84fa89bb2f49b69f7724077cc92481a41f0a2ee06bfdc686d59e4585dcefdf08\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Source URL: \"},{\"type\":\"text\",\"text\":\"https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/main\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://example.com/week7-tests/3fcc85cff4d84101b86d51467be9279e/main\"}}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Source title: [Week7 3fcc85cf] Cloud platform research main\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Domain: cloud_platform | Action type: evaluate | Priority: medium\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Objective: Assess the documented capability and recommend whether the platform roadmap should change.\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Research rationale: The supplied synthetic research describes a cloud platform capability relevant to the roadmap.\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Acceptance criteria:\"}]},{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Document at least three potential platform impacts.\"}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Identify the dependencies of each impacted component.\"}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Publish a recommendation with evidence and trade-offs.\"}]}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Owner policy: all domains assigned to Robayet Nasim (initial lab rule).\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Due date policy: medium = 7 calendar days from 2026-11-18 (Europe/Stockholm).\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Generated: 2026-11-18T21:01:07.056Z\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"--- n8n MANAGED SECTION END ---\"}]}]},\"labels\":[\"research-action\"],\"assignee\":{\"accountId\":\"712020:af6d97ae-6f22-4dfa-a6ce-8b246dd57b28\"},\"priority\":{\"id\":\"3\"},\"duedate\":\"2026-11-25\"}}},\"existing_updated\":null}],\"stale_reasons\":[]}",
+        "jira_results": "",
+        "last_error": "Execution started; if interrupted, reconcile Jira before retrying."
+      },
+      "exact_key_count": 0,
+      "native_create_errors": [
+        "Bad request - please check your parameters"
+      ],
+      "verdict": "FAIL"
+    }
+  ],
+  "results": [
+    {
+      "id": 1,
+      "name": "Project connectivity",
+      "status": "PASS",
+      "coverage": "live Jira REST",
+      "details": "SCRUM metadata, Task fields and permissions verified; workflow credential identity will also be guarded during execution",
+      "checked_at": "2026-11-18T21:01:08.507Z"
+    },
+    {
+      "id": 2,
+      "name": "Issue retrieval",
+      "status": "PASS",
+      "coverage": "live Jira GET only",
+      "details": "SCRUM-1 and SCRUM-2 retrieved and fingerprinted; reserved against test writes",
+      "checked_at": "2026-11-18T21:01:08.507Z"
+    },
+    {
+      "id": 3,
+      "name": "New issue creation",
+      "status": "PASS",
+      "coverage": "live Jira and n8n audit, simulated approval",
+      "details": "Execution 352 created one SCRUM Task (SCRUM-11); independent exact-key search returned one match. Action log CREATED and batch audit executed. Earlier failures are retained.",
+      "checked_at": "2026-11-20T16:32:49.589Z"
+    },
+    {
+      "id": 4,
+      "name": "Owner assignment",
+      "status": "PASS",
+      "coverage": "live Jira read-back",
+      "details": "Execution 352: SCRUM-11 assignee matched the approved owner and the verified active Jira integration account.",
+      "checked_at": "2026-11-20T16:32:49.589Z"
+    },
+    {
+      "id": 5,
+      "name": "Due date and priority",
+      "status": "PASS",
+      "coverage": "live Jira due-date PUT and read-back",
+      "details": "Execution 352: one due-date PUT, followed by verification; SCRUM-11 read-back confirmed Medium priority and due date 2026-11-27.",
+      "checked_at": "2026-11-20T16:32:49.589Z"
+    },
+    {
+      "id": 6,
+      "name": "Idempotent rerun",
+      "status": "PASS",
+      "coverage": "live Jira, same approved synthetic source",
+      "details": "Execution 363 reused SCRUM-13 from baseline 361. Exact-key search found one issue and no create node ran.",
+      "checked_at": "2026-11-20T17:08:58.610Z"
+    },
+    {
+      "id": 7,
+      "name": "Existing To Do issue",
+      "status": "PASS",
+      "coverage": "live Jira, before-and-after ADF comparison",
+      "details": "Execution 364 updated SCRUM-13's managed description and summary. Jira read-back matched the planned description; user-owned ADF blocks and assignee were unchanged.",
+      "checked_at": "2026-11-20T17:09:29.115Z"
+    },
+    {
+      "id": 8,
+      "name": "In Progress protection",
+      "status": "PASS",
+      "coverage": "live Jira and action log",
+      "details": "Execution 365 skipped SCRUM-13 after the fixture transitioned it to In Progress. No Jira mutation node ran, the post-transition snapshot was unchanged, and the action was logged as SKIPPED.",
+      "checked_at": "2026-11-20T17:09:58.938Z"
+    },
+    {
+      "id": 9,
+      "name": "Done protection",
+      "status": "PASS",
+      "coverage": "live Jira and action log",
+      "details": "Execution 366 skipped SCRUM-13 after the fixture transitioned it to Done. No Jira mutation node ran, the post-transition snapshot was unchanged, and the action was logged as SKIPPED.",
+      "checked_at": "2026-11-20T17:10:16.590Z"
+    },
+    {
+      "id": 10,
+      "name": "Gmail rejection",
+      "status": "PASS",
+      "coverage": "live Gmail Send and Wait, real rejection callback, live Jira and n8n audit",
+      "details": "Execution 360 received approved=false from the Gmail node. The exact action key matched zero Jira issues, and no create, update or due-date node ran. Action log: REJECTED, approval status Rejected; batch audit: rejected, decision rejected.",
+      "checked_at": "2026-11-20T16:59:27.265Z"
+    },
+    {
+      "id": 11,
+      "name": "Invalid research source",
+      "status": "PASS",
+      "coverage": "live workflow validation and Jira exact-key search",
+      "details": "Execution 367 rejected the unknown source before approval or Jira mutation. Neither the seeded source key nor the unknown URL key had a Jira match.",
+      "checked_at": "2026-11-20T17:10:30.259Z"
+    },
+    {
+      "id": 12,
+      "name": "Duplicate conflict",
+      "status": "PASS",
+      "coverage": "live Jira exact-key conflict and read-back",
+      "details": "Execution 368 required manual reconciliation before approval. The two deliberately seeded pilot issues, SCRUM-14 and SCRUM-15, remained unchanged; no workflow Jira mutation ran.",
+      "checked_at": "2026-11-20T17:10:53.768Z"
+    },
+    {
+      "id": 13,
+      "name": "Stale approval",
+      "status": "PASS",
+      "coverage": "live Jira and n8n audit tables; simulated approval",
+      "details": "Execution 353 detected the post-preview edit to SCRUM-12, blocked all approved Jira mutations, and preserved the deliberate edit. Batch audit persisted stale; the action log persisted FAILED with the stale error.",
+      "checked_at": "2026-11-20T16:34:12.477Z"
+    },
+    {
+      "id": 14,
+      "name": "API timeout handling",
+      "status": "PARTIAL",
+      "coverage": "live Jira with injected post-commit response loss; not a socket timeout",
+      "details": "Execution 350 created exactly one matching Task, SCRUM-9, recovered its key by exact search and did not retry the create. Jira normalized the managed-section delimiters, so read-back verification stopped before the due date was set. The action log recorded FAILED with the recovered issue key and verification error.",
+      "checked_at": "2026-11-20T16:05:26.769Z"
+    },
+    {
+      "id": 15,
+      "name": "Audit verification",
+      "status": "PASS",
+      "coverage": "independent live n8n Data Table, execution, and Jira read-back across both validation scopes",
+      "details": "Verified CREATED, UPDATED, SKIPPED, FAILED, and REJECTED across the focused closure and Jira controls. The controls audit verified one action row per key, preserved created_at and refreshed updated_at on subsequent actions, and matched independent read-back to historical batch and action snapshots. Invalid-source and duplicate stops occurred before approval and wrote no action or batch rows. SCRUM-1, SCRUM-2, and the inactive workflow were unchanged.",
+      "checked_at": "2026-11-20T17:10:56.334Z"
+    }
+  ],
+  "command_evidence": [
+    {
+      "command": "research-action-preflight",
+      "exit_code": 0
+    }
+  ],
+  "updated_at": "2026-11-20T17:10:56.334Z",
+  "pending_setup": null,
+  "setup_complete": true,
+  "report_scope": "Consolidated Week 7 evidence. The original November 18 run and execution 347 are retained. Results include the focused closure and subsequent Jira controls. Result 14 retains the injected response-loss pilot.",
+  "follow_up": {
+    "local_regression": {
+      "command": "node --test tests/research-to-action.test.mjs tests/deploy-enrichment.test.mjs",
+      "passed": 53,
+      "failed": 0,
+      "exit_code": 0
+    },
+    "workflow_fixes": [
+      "Save the stale batch audit record before verifying it.",
+      "Accept Jira's normalized managed-section delimiters while still requiring the exact source URL and action key."
+    ],
+    "read_only_replay": "The fixed verifier accepted SCRUM-9's actual Jira description and reached due-date finalization. A simulated final receipt passed; the replay did not set the date in Jira.",
+    "live_retest": "Execution 351 created SCRUM-10 once, but n8n rejected the due-date expression before sending the PUT; the action log persisted FAILED and Jira read-back confirmed no due date. Execution 349 blocked the post-preview update to SCRUM-8 but left the batch approved and action APPROVED because it verified the stale audit before saving it. Fresh executions 352 and 353 verified the fixes. Do not replay the failed fixtures.",
+    "remaining_jira_controls": {
+      "status": "PASS",
+      "preflight": "PASS",
+      "baseline_workflow_id": "FzO8rl5UUPFkFG0O",
+      "scope": ["same-source rerun", "To Do managed update", "In Progress protection", "Done protection", "invalid source", "duplicate conflict", "final audit"],
+      "execution_ids": ["361", "363", "364", "365", "366", "367", "368"],
+      "audit_exit_code": 0,
+      "cli_diagnostic": "Execution 362 stopped at Get Enrichment Records because standalone n8n CLI disables Data Tables. No Jira node ran and independent read-back confirmed no Jira change. The same-source test passed in the n8n editor as execution 363.",
+      "note": "Isolated live Jira and n8n fixtures with simulated approval; no email was sent."
+    },
+    "focused_closure": {
+      "status": "PASS",
+      "scope": ["create", "stale", "rejection", "scoped audit"],
+      "preflight": "PASS",
+      "local_regression": { "passed": 54, "failed": 0, "exit_code": 0 },
+      "execution_ids": ["352", "353", "354", "355", "360"],
+      "gmail_history": "Executions 354 and 355 stopped during Gmail token refresh with invalid_grant, without Jira writes. A later same-credential probe read the Gmail profile and received HTTP 400 for an empty send request; it did not send mail. Execution 360 verified live delivery and rejection. Long-term OAuth refresh durability was not tested.",
+      "coverage_note": "The prior timeout test injected response loss after commit, not a socket-level timeout. The Jira controls were validated separately."
+    }
+  },
+  "verdict": {
+    "counts": {
+      "PASS": 14,
+      "PARTIAL": 1,
+      "FAIL": 0,
+      "BLOCKED": 0,
+      "NOT_RUN": 0
+    },
+    "overall": "NEEDS_SIGNOFF",
+    "gaps": [
+      "Gmail rejection was live; other approval decisions were simulated",
+      "Uncertain-create fault is injected response loss, not a socket-level timeout"
+    ]
+  }
+}

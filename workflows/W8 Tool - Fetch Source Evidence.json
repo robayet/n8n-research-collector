@@ -1,0 +1,657 @@
+{
+  "name": "W8 Tool - Fetch Source Evidence",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "investigation_id",
+              "type": "string"
+            },
+            {
+              "name": "url",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "w8-fetch-trigger-0001",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst investigationId = String(input.investigation_id ?? '').trim();\nconst rawUrl = String(input.url ?? '').trim();\n\nconst reject = (reason, error) => [{\n  json: {\n    valid: false,\n    blocked: true,\n    reason,\n    error,\n    investigation_id: investigationId,\n    url: rawUrl\n  }\n}];\n\nif (!investigationId || investigationId.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(investigationId)) {\n  return reject('invalid_investigation_id', 'investigation_id must be a non-empty identifier (1-128 safe characters)');\n}\n\nif (!rawUrl || rawUrl.length > 2048 || /[\\s\\x00-\\x1f\\x7f\\\\<>\"']/.test(rawUrl)) {\n  return reject('invalid_url_format', 'url must be a clean HTTPS URL without whitespace or control characters');\n}\n\nconst schemeMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*):\\/\\/([^/?#]*)(.*)$/.exec(rawUrl);\nif (!schemeMatch) {\n  return reject('invalid_url_format', 'url could not be parsed as a valid URL');\n}\n\nconst scheme = schemeMatch[1].toLowerCase();\nif (scheme !== 'https') {\n  return reject('non_https_url', 'Only HTTPS URLs are permitted');\n}\n\nconst authority = schemeMatch[2];\nif (!authority) {\n  return reject('invalid_hostname', 'URL hostname is empty');\n}\n\nif (authority.includes('@')) {\n  return reject('embedded_credentials', 'URLs with embedded credentials are rejected');\n}\n\nlet host = '';\nlet port = '';\nif (authority.startsWith('[')) {\n  const closeIdx = authority.indexOf(']');\n  if (closeIdx === -1) return reject('invalid_url_format', 'Malformed IPv6 authority');\n  host = authority.slice(0, closeIdx + 1).toLowerCase();\n  const rest = authority.slice(closeIdx + 1);\n  if (rest) {\n    if (!/^:\\d+$/.test(rest)) return reject('invalid_url_format', 'Malformed port after IPv6 literal');\n    port = rest.slice(1);\n  }\n} else {\n  const colonIdx = authority.lastIndexOf(':');\n  if (colonIdx !== -1) {\n    host = authority.slice(0, colonIdx).toLowerCase();\n    port = authority.slice(colonIdx + 1);\n    if (!/^\\d+$/.test(port)) return reject('invalid_url_format', 'Malformed URL port');\n  } else {\n    host = authority.toLowerCase();\n  }\n}\n\nif (port && port !== '443') {\n  return reject('disallowed_port', 'Non-standard ports are rejected');\n}\n\nhost = host.replace(/\\.$/, '');\nif (!host) {\n  return reject('invalid_hostname', 'URL hostname is empty');\n}\n\nconst isIPv6 = host.startsWith('[') || host.includes(':');\nconst isIPv4OrNumeric = /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(host) || /^0x[0-9a-f]+$/i.test(host) || /^\\d+$/.test(host);\nif (isIPv6 || isIPv4OrNumeric) {\n  return reject('ip_literal_rejected', `Raw IP or numeric host literal rejected: ${host}`);\n}\n\n// Reject localhost, local/internal domains, and single-label hosts.\nconst blockedHostSuffixes = ['.localhost', '.local', '.internal', '.lan', '.home.arpa', '.localdomain'];\nif (\n  host === 'localhost' ||\n  blockedHostSuffixes.some(suffix => host.endsWith(suffix)) ||\n  !host.includes('.')\n) {\n  return reject('private_or_local_host', `Local or internal hostname rejected: ${host}`);\n}\n\nreturn [{\n  json: {\n    valid: true,\n    blocked: false,\n    investigation_id: investigationId,\n    url: rawUrl,\n    hostname: host\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "w8-fetch-validate-0002",
+      "name": "Validate URL and Investigation ID"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "w8-fetch-valid-cond",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        0
+      ],
+      "id": "w8-fetch-if-valid-0003",
+      "name": "Check URL Validation"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    blocked: true,\n    reason: item.reason || 'invalid_url',\n    error: item.error || 'URL validation failed',\n    url: item.url || ''\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        220
+      ],
+      "id": "w8-fetch-reject-url-0004",
+      "name": "Return Validation Rejection"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "research_articles",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "url",
+              "condition": "eq",
+              "keyValue": "={{ $json.url }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        -60
+      ],
+      "id": "w8-fetch-lookup-corpus-0005",
+      "name": "Lookup Corpus Article",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Validate URL and Investigation ID').first().json;\nconst rows = $input.all().map(item => item.json).filter(row => row && typeof row === 'object' && typeof row.url === 'string');\nconst exact = rows.find(row => String(row.url).trim() === req.url);\n\nif (!exact) {\n  return [{\n    json: {\n      in_corpus: false,\n      ok: false,\n      blocked: true,\n      reason: 'url_not_in_corpus',\n      error: `URL is not present in the curated research_articles corpus: ${req.url}`,\n      investigation_id: req.investigation_id,\n      url: req.url\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    in_corpus: true,\n    investigation_id: req.investigation_id,\n    url: req.url,\n    title: String(exact.title ?? '').trim(),\n    publisher: String(exact.source ?? '').trim(),\n    published_at: String(exact.published_at ?? '').trim(),\n    corpus_summary: String(exact.summary ?? '').trim()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -60
+      ],
+      "id": "w8-fetch-verify-corpus-0006",
+      "name": "Verify Corpus Membership"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "w8-fetch-corpus-cond",
+              "leftValue": "={{ $json.in_corpus }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1200,
+        -60
+      ],
+      "id": "w8-fetch-if-corpus-0007",
+      "name": "Check Corpus Membership"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    blocked: true,\n    reason: item.reason || 'url_not_in_corpus',\n    error: item.error || 'URL is outside the curated corpus',\n    url: item.url || ''\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        160
+      ],
+      "id": "w8-fetch-reject-corpus-0008",
+      "name": "Return Corpus Rejection"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": true,
+              "maxRedirects": 3
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text",
+              "fullResponse": true,
+              "outputPropertyName": "html"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        -120
+      ],
+      "id": "w8-fetch-http-0009",
+      "name": "Fetch Source HTML",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $('Verify Corpus Membership').first().json;\nconst res = $input.first()?.json ?? {};\nconst fetchedAt = new Date().toISOString();\n\nconst parseStatus = value => {\n  const n = Number(value);\n  return Number.isInteger(n) && n >= 100 && n <= 599 ? n : null;\n};\n\nconst statusCode = parseStatus(res.statusCode)\n  ?? parseStatus(res.error?.status)\n  ?? parseStatus(res.error?.statusCode)\n  ?? parseStatus(res.error?.response?.statusCode);\n\nconst hasTransportError = Boolean(res.error) && statusCode === null;\nconst is2xx = statusCode !== null && statusCode >= 200 && statusCode < 300 && !res.error;\nconst html = typeof res.html === 'string' ? res.html : '';\n\nlet errorMessage = '';\nif (hasTransportError) {\n  const code = res.error?.code ? `${res.error.code}: ` : '';\n  errorMessage = `${code}${res.error?.message || 'Transport failure while fetching source'}`.slice(0, 300);\n} else if (!is2xx) {\n  errorMessage = statusCode !== null ? `HTTP ${statusCode} returned by source` : 'Unexpected fetch error without HTTP status';\n} else if (!html.trim()) {\n  errorMessage = 'HTTP 2xx returned an empty response body';\n}\n\nreturn [{\n  json: {\n    investigation_id: meta.investigation_id,\n    url: meta.url,\n    title: meta.title,\n    publisher: meta.publisher,\n    published_at: meta.published_at,\n    corpus_summary: meta.corpus_summary,\n    fetched_at: fetchedAt,\n    http_status_code: statusCode,\n    fetch_ok: is2xx && html.trim().length > 0,\n    error_message: errorMessage,\n    html: is2xx ? html : ''\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        -120
+      ],
+      "id": "w8-fetch-eval-0010",
+      "name": "Evaluate Fetch Response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "w8-fetch-ok-cond",
+              "leftValue": "={{ $json.fetch_ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1920,
+        -120
+      ],
+      "id": "w8-fetch-if-ok-0011",
+      "name": "Check HTTP Fetch Succeeded"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "sourceData": "json",
+        "dataPropertyName": "html",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "article_text",
+              "cssSelector": "article, section.blog-post-content.lb-rtxt",
+              "returnValue": "text",
+              "skipSelectors": "script, style, nav, aside, footer, header, form, .related, .related-posts, .article-tags, .share, .comments",
+              "returnArray": false
+            },
+            {
+              "key": "main_text",
+              "cssSelector": "main",
+              "returnValue": "text",
+              "skipSelectors": "script, style, nav, aside, footer, header, form, .related, .related-posts, .article-tags, .share, .comments",
+              "returnArray": false
+            },
+            {
+              "key": "body_text",
+              "cssSelector": "body",
+              "returnValue": "text",
+              "skipSelectors": "script, style, nav, aside, footer, header, form, .related, .related-posts, .article-tags, .share, .comments",
+              "returnArray": false
+            },
+            {
+              "key": "page_title",
+              "cssSelector": "title",
+              "returnValue": "text",
+              "returnArray": false
+            },
+            {
+              "key": "meta_description",
+              "cssSelector": "meta[name=\"description\"], meta[property=\"og:description\"]",
+              "returnValue": "attribute",
+              "attribute": "content",
+              "returnArray": false
+            }
+          ]
+        },
+        "options": {
+          "trimValues": true,
+          "cleanUpText": true
+        }
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        -200
+      ],
+      "id": "w8-fetch-extract-0012",
+      "name": "Extract Source HTML"
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $('Evaluate Fetch Response').first().json;\nconst extracted = $input.first()?.json ?? {};\n\nconst cleanText = value => String(value ?? '')\n  .replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g, ' ')\n  .replace(/\\r\\n?/g, '\\n')\n  .replace(/[ \\t]+/g, ' ')\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .split('\\n')\n  .map(line => line.trim())\n  .filter(Boolean)\n  .join('\\n')\n  .trim();\n\nconst articleText = cleanText(extracted.article_text);\nconst mainText = cleanText(extracted.main_text);\nconst bodyText = cleanText(extracted.body_text);\nconst metaDesc = cleanText(extracted.meta_description);\n\nlet selected = '';\nif (articleText.length >= 120) selected = articleText;\nelse if (mainText.length >= 120) selected = mainText;\nelse if (bodyText.length >= 120) selected = bodyText;\nelse {\n  const candidates = [articleText, mainText, bodyText, metaDesc].filter(Boolean);\n  selected = candidates.sort((a, b) => b.length - a.length)[0] ?? '';\n}\n\nconst MAX_CHARS = 4000;\nconst excerpt = selected.slice(0, MAX_CHARS).trim();\nconst usable = excerpt.length >= 80;\n\nreturn [{\n  json: {\n    investigation_id: meta.investigation_id,\n    url: meta.url,\n    title: meta.title || cleanText(extracted.page_title),\n    publisher: meta.publisher,\n    published_at: meta.published_at,\n    evidence_excerpt: usable ? excerpt : '',\n    fetch_status: usable ? 'ok' : 'failed',\n    fetched_at: meta.fetched_at,\n    error_message: usable ? '' : 'Page returned HTTP 2xx but no usable article text could be extracted'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        -200
+      ],
+      "id": "w8-fetch-clean-0013",
+      "name": "Clean and Bound Evidence"
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $input.first().json;\nreturn [{\n  json: {\n    investigation_id: meta.investigation_id,\n    url: meta.url,\n    title: meta.title,\n    publisher: meta.publisher,\n    published_at: meta.published_at,\n    evidence_excerpt: '',\n    fetch_status: 'failed',\n    fetched_at: meta.fetched_at,\n    error_message: meta.error_message || 'Source fetch failed'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ],
+      "id": "w8-fetch-failed-record-0014",
+      "name": "Prepare Failed Evidence Record"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "w8_investigation_sources",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "investigation_id",
+              "keyValue": "={{ $json.investigation_id }}"
+            },
+            {
+              "keyName": "url",
+              "keyValue": "={{ $json.url }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "investigation_id": "={{ $json.investigation_id }}",
+            "url": "={{ $json.url }}",
+            "title": "={{ $json.title }}",
+            "publisher": "={{ $json.publisher }}",
+            "published_at": "={{ $json.published_at }}",
+            "evidence_excerpt": "={{ $json.evidence_excerpt }}",
+            "fetch_status": "={{ $json.fetch_status }}",
+            "fetched_at": "={{ $json.fetched_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "investigation_id",
+              "displayName": "investigation_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "publisher",
+              "displayName": "publisher",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "published_at",
+              "displayName": "published_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "evidence_excerpt",
+              "displayName": "evidence_excerpt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "fetch_status",
+              "displayName": "fetch_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "fetched_at",
+              "displayName": "fetched_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2660,
+        -100
+      ],
+      "id": "w8-fetch-upsert-0015",
+      "name": "Upsert Investigation Source"
+    },
+    {
+      "parameters": {
+        "jsCode": "const saved = $input.first()?.json ?? {};\nif (saved.fetch_status === 'ok') {\n  return [{\n    json: {\n      ok: true,\n      url: saved.url,\n      title: saved.title,\n      publisher: saved.publisher,\n      published_at: saved.published_at,\n      evidence_text: saved.evidence_excerpt,\n      fetched_at: saved.fetched_at\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ok: false,\n    url: saved.url || '',\n    title: saved.title || '',\n    publisher: saved.publisher || '',\n    published_at: saved.published_at || '',\n    fetch_status: 'failed',\n    error: 'Source could not be fetched or extracted; do not cite this URL'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        -100
+      ],
+      "id": "w8-fetch-format-0016",
+      "name": "Format Fetch Tool Response"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate URL and Investigation ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate URL and Investigation ID": {
+      "main": [
+        [
+          {
+            "node": "Check URL Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check URL Validation": {
+      "main": [
+        [
+          {
+            "node": "Lookup Corpus Article",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Validation Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Corpus Article": {
+      "main": [
+        [
+          {
+            "node": "Verify Corpus Membership",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Corpus Membership": {
+      "main": [
+        [
+          {
+            "node": "Check Corpus Membership",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Corpus Membership": {
+      "main": [
+        [
+          {
+            "node": "Fetch Source HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Corpus Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Source HTML": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Fetch Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Fetch Response": {
+      "main": [
+        [
+          {
+            "node": "Check HTTP Fetch Succeeded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check HTTP Fetch Succeeded": {
+      "main": [
+        [
+          {
+            "node": "Extract Source HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Failed Evidence Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Source HTML": {
+      "main": [
+        [
+          {
+            "node": "Clean and Bound Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean and Bound Evidence": {
+      "main": [
+        [
+          {
+            "node": "Upsert Investigation Source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Failed Evidence Record": {
+      "main": [
+        [
+          {
+            "node": "Upsert Investigation Source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Investigation Source": {
+      "main": [
+        [
+          {
+            "node": "Format Fetch Tool Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

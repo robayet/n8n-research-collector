@@ -1,0 +1,18 @@
+export const deliveryColumns = [
+  ["delivery_key", "string"],
+  ["briefing_period", "string"],
+  ["profile_version", "string"],
+  ["candidate_count", "number"],
+  ["model", "string"],
+  ["prompt_version", "string"],
+  ["recipient", "string"],
+  ["delivery_status", "string"],
+  ["created_at", "string"],
+  ["approved_at", "string"],
+  ["sent_at", "string"],
+  ["last_error", "string"],
+  ["execution_id", "string"],
+  ["workflow_id", "string"],
+  ["send_attempted_at", "string"],
+  ["gmail_message_id", "string"],
+].map(([name, type]) => ({ name, type }));

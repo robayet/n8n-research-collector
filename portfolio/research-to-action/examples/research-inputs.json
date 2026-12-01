@@ -1,0 +1,38 @@
+{
+  "research_articles": [
+    {
+      "url": "https://example.com/research/policy-simulation",
+      "title": "Cloud policy simulator",
+      "summary": "A synthetic article describes a simulator that compares policy configurations before rollout.",
+      "source": "Synthetic evidence",
+      "author": "Portfolio demo",
+      "published_at": "2026-11-17",
+      "categories": "cloud"
+    },
+    {
+      "url": "https://example.com/research/snapshot-restore",
+      "title": "Snapshot restore verification",
+      "summary": "A synthetic article describes validating snapshot restore paths with periodic recovery drills.",
+      "source": "Synthetic evidence",
+      "author": "Portfolio demo",
+      "published_at": "2026-11-17",
+      "categories": "cloud"
+    }
+  ],
+  "research_enrichment": [
+    {
+      "url": "https://example.com/research/policy-simulation",
+      "enrichment_status": "completed",
+      "relevance_score": 97,
+      "score_reasons": "[\"Relevant to platform engineering\"]",
+      "relevance_reasons": "[]"
+    },
+    {
+      "url": "https://example.com/research/snapshot-restore",
+      "enrichment_status": "completed",
+      "relevance_score": 96,
+      "score_reasons": "[\"Relevant to platform engineering\"]",
+      "relevance_reasons": "[]"
+    }
+  ]
+}

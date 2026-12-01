@@ -1,0 +1,15 @@
+export const actionAuditColumns = [
+  ["audit_id", "string"],
+  ["execution_id", "string"],
+  ["workflow_id", "string"],
+  ["recipient", "string"],
+  ["status", "string"],
+  ["created_at", "string"],
+  ["updated_at", "string"],
+  ["preview_json", "string"],
+  ["decision", "string"],
+  ["responded_at", "string"],
+  ["revalidation_json", "string"],
+  ["jira_results", "string"],
+  ["last_error", "string"],
+].map(([name, type]) => ({ name, type }));

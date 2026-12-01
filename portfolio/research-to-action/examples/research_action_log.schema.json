@@ -1,0 +1,70 @@
+{
+  "table": "research_action_log",
+  "upsert_key": "action_key",
+  "columns": [
+    {
+      "name": "action_key",
+      "type": "string"
+    },
+    {
+      "name": "source_url",
+      "type": "string"
+    },
+    {
+      "name": "action_title",
+      "type": "string"
+    },
+    {
+      "name": "operation",
+      "type": "string"
+    },
+    {
+      "name": "action_status",
+      "type": "string"
+    },
+    {
+      "name": "jira_issue_key",
+      "type": "string"
+    },
+    {
+      "name": "jira_issue_url",
+      "type": "string"
+    },
+    {
+      "name": "owner_account_id",
+      "type": "string"
+    },
+    {
+      "name": "owner_mapping_account_id",
+      "type": "string"
+    },
+    {
+      "name": "priority",
+      "type": "string"
+    },
+    {
+      "name": "due_date",
+      "type": "string"
+    },
+    {
+      "name": "approval_status",
+      "type": "string"
+    },
+    {
+      "name": "execution_id",
+      "type": "string"
+    },
+    {
+      "name": "created_at",
+      "type": "string"
+    },
+    {
+      "name": "updated_at",
+      "type": "string"
+    },
+    {
+      "name": "last_error",
+      "type": "string"
+    }
+  ]
+}

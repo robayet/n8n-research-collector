@@ -1,0 +1,81 @@
+{
+  "type": "object",
+  "properties": {
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source_url": {
+            "type": "string"
+          },
+          "source_title": {
+            "type": "string"
+          },
+          "action_title": {
+            "type": "string"
+          },
+          "action_description": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string",
+            "enum": [
+              "cloud_platform",
+              "ai_engineering",
+              "cybersecurity",
+              "data_engineering",
+              "other"
+            ]
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "investigate",
+              "evaluate",
+              "prepare_recommendation",
+              "monitor"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "acceptance_criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "source_url",
+          "source_title",
+          "action_title",
+          "action_description",
+          "domain",
+          "action_type",
+          "priority",
+          "rationale",
+          "acceptance_criteria"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "no_action_reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "actions",
+    "no_action_reason"
+  ],
+  "additionalProperties": false
+}
