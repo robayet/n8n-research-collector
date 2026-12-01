@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "created_at": "2026-12-01",
+  "corpus_summary": {
+    "table": "research_articles",
+    "total_rows": 37,
+    "unique_urls": 37,
+    "duplicate_urls": 0,
+    "usable_summaries_ge_120_chars": 37,
+    "short_or_missing_summaries": 0,
+    "sources": {
+      "aws.amazon.com": 21,
+      "blog.cloudflare.com": 10,
+      "netflixtechblog.com": 6
+    },
+    "categories": {
+      "cloud": 22,
+      "ai": 16,
+      "architecture": 11,
+      "security": 9,
+      "data": 7
+    },
+    "topic_selection_note": "Questions are grounded in the actual 37-article corpus (which has zero MCP articles). Each query uses natural user phrasing rather than exact article titles so keyword vs. semantic vs. hybrid retrieval can be fairly benchmarked."
+  },
+  "questions": [
+    {
+      "id": "q1-ai-security",
+      "label": "AI & agentic threat defense",
+      "question": "How are engineering teams using autonomous AI and stateful analysis to detect phishing, email compromise, and account fraud?",
+      "expected_urls": [
+        "https://blog.cloudflare.com/agentic-security-operations",
+        "https://aws.amazon.com/blogs/architecture/stopping-business-email-compromise-with-ai-driven-email-security-how-vipre-protects-modern-enterprises-on-aws",
+        "https://blog.cloudflare.com/account-abuse-protection-dashboard"
+      ]
+    },
+    {
+      "id": "q2-enterprise-agentic",
+      "label": "Enterprise agentic AI workflows",
+      "question": "How are enterprises orchestrating production agentic workflows for regulated healthcare, supply chain ordering, and bioinformatics?",
+      "expected_urls": [
+        "https://aws.amazon.com/blogs/architecture/how-mhk-built-a-hipaa-eligible-agentic-ai-solution-on-amazon-bedrock",
+        "https://aws.amazon.com/blogs/architecture/from-zero-shot-forecast-to-purchase-order-with-amazon-bedrock-agentcore",
+        "https://aws.amazon.com/blogs/architecture/agentic-antimicrobial-resistance-surveillance-with-aws-healthomics-and-amazon-bedrock-agentcore"
+      ]
+    },
+    {
+      "id": "q3-cloud-isolation-identity",
+      "label": "Cloud-native isolation & identity",
+      "question": "What patterns protect multi-tenant Kubernetes workloads, replace cloud IAM tokens with internal workload identity, and support regulatory data residency?",
+      "expected_urls": [
+        "https://aws.amazon.com/blogs/architecture/readyons-four-walls-of-tenant-isolation-on-amazon-eks",
+        "https://netflixtechblog.com/trading-a-cloud-identity-for-your-own-workload-attestation-on-managed-compute-516d5a29b252?source=rss----2615bd06b42e---4",
+        "https://aws.amazon.com/blogs/architecture/announcing-the-aws-digital-sovereignty-well-architected-lens"
+      ]
+    },
+    {
+      "id": "q4-resilience-dr",
+      "label": "Resilience & chaos DR drills",
+      "question": "How can platform teams practice disaster recovery, zone failover drills, and fault injection testing for queues and infrastructure tooling?",
+      "expected_urls": [
+        "https://aws.amazon.com/blogs/architecture/running-multi-day-az-evacuation-drills-with-arc-zonal-shift",
+        "https://aws.amazon.com/blogs/architecture/testing-application-resilience-with-amazon-sqs-and-aws-fault-injection-service",
+        "https://aws.amazon.com/blogs/architecture/validating-multi-region-dr-for-terraform-enterprise-with-aws-fis"
+      ]
+    },
+    {
+      "id": "q5-llm-serving-gateways",
+      "label": "LLM serving & AI gateways",
+      "question": "How are tech platforms hosting self-managed language model inference, open-source classification models, and live web search augmentation?",
+      "expected_urls": [
+        "https://netflixtechblog.com/in-house-llm-serving-at-netflix-a5a8e799ea2c?source=rss----2615bd06b42e---4",
+        "https://blog.cloudflare.com/clef-decision-models",
+        "https://blog.cloudflare.com/introducing-web-search-api"
+      ]
+    }
+  ]
+}

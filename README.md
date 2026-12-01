@@ -2,9 +2,10 @@
 
 > **Personal Engineering Prototype:** An independent hands-on AI platform engineering project (separate from employer production systems) demonstrating how to build **reliable, auditable, human-governed AI workflows and bounded autonomous agents** across five progressive stages—from RSS ingestion to human-approved executive briefings, Jira work automation, and API-driven research investigations.
 
-[![Local Unit & Security Tests](https://img.shields.io/badge/tests-112%20passing-0D9488)](#verification--testing)
+[![Local Unit & Security Tests](https://img.shields.io/badge/tests-116%20passing-0D9488)](#verification--testing)
 [![Live Week 7 Jira & Gmail](https://img.shields.io/badge/Week%207%20Live-14%20PASS%20%7C%201%20PARTIAL-2563EB)](portfolio/research-to-action/test-results.md)
 [![Live Week 8 Agent E2E](https://img.shields.io/badge/Week%208%20Live-10%2F10%20PASS-0D9488)](portfolio/week-08-ai-research-investigation/tests/functional-tests.md)
+[![Week 9 Retrieval Benchmark](https://img.shields.io/badge/Week%209%20Recall%405-73.3%25%20%E2%86%92%2093.3%25-2563EB)](docs/WEEK-09-TEST-REPORT.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-slate)](LICENSE)
 
 ---
@@ -45,6 +46,7 @@ flowchart LR
 | **3. Weekly Intelligence Briefing** | [Weekly Research Intelligence Briefing](workflows/Weekly%20Research%20Intelligence%20Briefing.json) | Top 3–8 evidence selection, Claude structured synthesis, XSS-safe HTML preview, Gmail `Send & Wait`, `Europe/Stockholm` Monday 08:00 schedule | 41 local tests + 7 isolated E2E delivery & DST scenarios ([arch](workflows/WEEKLY-BRIEFING-ARCHITECTURE.md)) |
 | **4. Research-to-Action (Jira)** | [Research-to-Action Automation](workflows/Research-to-Action%20Automation.json) (97 nodes) | Claude action proposals, SHA-256 `Research-Key`, Gmail preview, post-approval Jira freshness revalidation, ADF-preserving updates, exact-key reconciliation | **54 local tests + 14 PASS / 1 PARTIAL live Jira & Gmail** ([portfolio](portfolio/research-to-action/README.md)) |
 | **5. AI Investigation Agent (Week 8)** | [Investigation Agent](workflows/AI%20Research%20Investigation%20Agent%20-%20Week%208.json), [Search Tool](workflows/W8%20Tool%20-%20Search%20Research%20Corpus.json), [Fetch Tool](workflows/W8%20Tool%20-%20Fetch%20Source%20Evidence.json) | Header-Auth Webhook, deterministic input validation (`400`), bounded 5-iteration Tools Agent (Haiku 4.5), SSRF + exact corpus gate, citation & inline-URL validator (`422`), JSON + Markdown API | **8 local groups + 10/10 live E2E PASS on n8n 3.0.0** ([portfolio](portfolio/week-08-ai-research-investigation/README.md)) |
+| **6. Persistent Knowledge & Hybrid Retrieval (Week 9)** | [Knowledge Ingestion](workflows/Research%20Knowledge%20Ingestion%20-%20Week%209.json), [Hybrid Retrieval](workflows/Research%20Knowledge%20Retrieval%20-%20Week%209.json) | Deterministic 700-token chunking, SHA-256 content-hash dedup, OpenRouter `text-embedding-3-small` (1536-dim), cosine similarity + `0.4K + 0.6V` hybrid ranking, integrated into Week 8 agent | **4 local groups + 5-query benchmark (`73.3% → 93.3%` Recall@5)** ([report](docs/WEEK-09-TEST-REPORT.md)) |
 
 ---
 
@@ -52,6 +54,7 @@ flowchart LR
 
 * **[Architecture, Failure-Mode Engineering & 6 ADRs](docs/ARCHITECTURE-AND-ADRS.md)** — Full 5-stage diagram, deterministic control-plane ADRs, and the **Enterprise Scale Blueprint** (mapping this single-operator lab to Temporal, Postgres/pgvector, LLM Gateway/FinOps, MLflow continuous evals, and zero-trust egress).
 * **[Week 7 Portfolio Package — Research-to-Action (Jira)](portfolio/research-to-action/README.md)** — Credential-free 97-node workflow export, prompt & schema, Jira configuration, offline replay fixtures, rendered walkthrough slides & demo MP4, and consolidated live results (`14 PASS, 1 PARTIAL, 0 FAIL`).
+* **[Week 9 Test Report — Persistent Knowledge & Hybrid Retrieval](docs/WEEK-09-TEST-REPORT.md)** — 37-article corpus assessment, staged OpenRouter embedding ingestion, 5-query Keyword vs. Semantic vs. Hybrid (`Recall@5` / `Precision@5`) benchmark, Week 8 agent integration evidence, and Data Tables vs. Vector DB infrastructure decision.
 * **[Week 8 Portfolio Package — AI Research Investigation Agent](portfolio/week-08-ai-research-investigation/README.md)** — Credential-free agent + 2 tool workflows, Mermaid architecture, offline-replayed sample request/report, and functional/security test reports (`10/10 live E2E PASS`, Tests A–G).
 * **[Operations, Deployment & Recovery Runbook](docs/OPERATIONS-RUNBOOK.md)** — Complete setup, Data Table provisioning, deployment commands, recovery procedures, and backup scripts.
 * **[Test Log](tests/TEST-LOG.md)** — Chronological record of unit, fixture, and live verification runs, including known limitations and coverage gaps.

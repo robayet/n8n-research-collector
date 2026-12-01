@@ -1,5 +1,20 @@
 # Enrichment & Agent Test Log
 
+## Week 9 — Persistent Knowledge, OpenRouter Embeddings & Hybrid Retrieval (PASS)
+
+2026-12-01: Environment: macOS, Node.js v26.14.0, Podman `n8n` **3.0.0**, OpenRouter (`openai/text-embedding-3-small`, 1536 dims), Anthropic Claude (`claude-haiku-4-5-20251001`).
+
+- **Milestone 1 (OpenRouter validation):** `POST https://openrouter.ai/api/v1/embeddings` via `OpenRouter API` Header Auth returned HTTP `200`, `1536` finite floats (L2 norm `1.000188`), `14` tokens (`$0.00000028`).
+- **Staged ingestion (`tests/e2e/week9-benchmark.mjs`):**
+  - Pilot 5 articles: `3,610 ms`, `5` embedded, `0` failed.
+  - Full 37 articles: `18,760 ms`, `32` embedded, `5` skipped, `0` failed (`research_knowledge_chunks` ID `xOISSr85FnUfSigE`, 37 unique chunks).
+  - Duplicate rerun on 37 unchanged articles: `116 ms`, `0` embedded, `37` skipped, `0` duplicate rows.
+- **5-query retrieval benchmark ([week9-benchmark-results.json](week9-benchmark-results.json), [WEEK-09-TEST-REPORT.md](../docs/WEEK-09-TEST-REPORT.md)):**
+  - Keyword-Only: **73.3%** Recall@5, **44.0%** Precision@5 (`132 ms` avg).
+  - Semantic-Only: **93.3%** Recall@5, **56.0%** Precision@5 (`593 ms` avg).
+  - Hybrid (`0.4K + 0.6V`): **80.0%** Recall@5, **48.0%** Precision@5 (`609 ms` avg), `0` duplicate articles in top-5.
+- **Week 8 agent integration & regression:** Pre-Week-9 backup saved at `workflows/api-backups/AI Research Investigation Agent - Week 8.pre-week9.json`. After adding `Tool - Search Persistent Research Knowledge`, full local suite passed **116/116** (`npm test`) and full live integrated E2E suite passed **10/10** (`w8-559` complete using persistent knowledge + live fetch, `w8-565` `insufficient_evidence`, live prompt-injection resilience via retrieved persistent knowledge, and 5/5 Week 5–7 workflows unchanged).
+
 ## Week 8 — AI Research Investigation Agent live verification (PASS)
 
 2026-12-01: Environment: macOS, Node.js v26.14.0, Podman `n8n` **3.0.0** (`@n8n/n8n-nodes-langchain` 3.0.0), live `research_articles` corpus (37 rows), lower-cost Anthropic tier (`claude-haiku-4-5-20251001`).

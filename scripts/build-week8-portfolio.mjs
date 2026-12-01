@@ -21,9 +21,11 @@ const sanitizeWorkflow = wf => {
     nodes: wf.nodes.map(({ credentials, webhookId, ...node }) => {
       const cloned = structuredClone(node);
       if (cloned.type === "@n8n/n8n-nodes-langchain.toolWorkflow" && cloned.parameters?.workflowId) {
-        cloned.parameters.workflowId.value = cloned.name.includes("Search")
-          ? "REPLACE_WITH_SEARCH_TOOL_WORKFLOW_ID"
-          : "REPLACE_WITH_FETCH_TOOL_WORKFLOW_ID";
+        cloned.parameters.workflowId.value = cloned.name.includes("Persistent")
+          ? "REPLACE_WITH_W9_RETRIEVAL_WORKFLOW_ID"
+          : cloned.name.includes("Search")
+            ? "REPLACE_WITH_SEARCH_TOOL_WORKFLOW_ID"
+            : "REPLACE_WITH_FETCH_TOOL_WORKFLOW_ID";
       }
       return cloned;
     }),

@@ -1,0 +1,456 @@
+{
+  "name": "Research Knowledge Retrieval - Week 9",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "question",
+              "type": "string"
+            },
+            {
+              "name": "top_k",
+              "type": "number"
+            },
+            {
+              "name": "mode",
+              "type": "string"
+            },
+            {
+              "name": "investigation_id",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "w9-ret-trigger-0001",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first()?.json ?? {};\nconst question = typeof raw.question === 'string' ? raw.question.trim() : '';\nconst errors = [];\nif (!question) errors.push('question must be a non-empty string');\nelse if (question.length > 1000) errors.push('question must be at most 1000 characters');\n\nconst rawTopK = Number(raw.top_k);\nconst topK = Number.isFinite(rawTopK) ? Math.min(10, Math.max(1, Math.trunc(rawTopK))) : 5;\n\nconst modeRaw = String(raw.mode ?? 'hybrid').trim().toLowerCase() || 'hybrid';\nconst allowedModes = new Set(['hybrid', 'keyword', 'semantic']);\nif (!allowedModes.has(modeRaw)) errors.push(`mode must be one of hybrid, keyword, semantic (got ${modeRaw})`);\n\nconst invId = String(raw.investigation_id ?? '').trim();\nif (invId && (invId.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(invId))) {\n  errors.push('investigation_id contains invalid characters');\n}\n\nreturn [{\n  json: {\n    valid: errors.length === 0,\n    errors,\n    question,\n    top_k: topK,\n    mode: modeRaw,\n    investigation_id: invId,\n    embedding_model: 'openai/text-embedding-3-small',\n    embedding_dimensions: 1536\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "w9-ret-val-0002",
+      "name": "Validate Retrieval Query"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "w9-ret-valid-cond",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        0
+      ],
+      "id": "w9-ret-if-valid-0003",
+      "name": "Check Query Validity"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $input.first().json;\nreturn [{\n  json: {\n    status: 'invalid_query',\n    query: req.question || '',\n    error: (req.errors || []).join('; ') || 'Invalid retrieval query',\n    results: []\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        220
+      ],
+      "id": "w9-ret-invalid-0004",
+      "name": "Return Query Error"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "research_knowledge_chunks",
+          "mode": "name"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        -40
+      ],
+      "id": "w9-ret-read-chunks-0005",
+      "name": "Read Knowledge Chunks",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "w9-need-embed-cond",
+              "leftValue": "={{ $('Validate Retrieval Query').first().json.mode }}",
+              "rightValue": "keyword",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1000,
+        -40
+      ],
+      "id": "w9-ret-if-embed-0006",
+      "name": "Check Need Query Embedding"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/embeddings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Validate Retrieval Query').first().json.embedding_model, input: $('Validate Retrieval Query').first().json.question, dimensions: $('Validate Retrieval Query').first().json.embedding_dimensions }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        -120
+      ],
+      "id": "w9-ret-embed-http-0007",
+      "name": "Generate Query Embedding",
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Validate Retrieval Query').first().json;\nconst rawChunks = $('Read Knowledge Chunks').all()\n  .map(i => i.json)\n  .filter(r => r && typeof r === 'object' && typeof r.chunk_id === 'string' && r.chunk_id.trim().length > 0 && r.embedding_status === 'ready');\n\nlet queryVec = null;\nlet embeddingError = '';\nif (req.mode !== 'keyword') {\n  const res = $input.first()?.json ?? {};\n  const statusCode = Number(res.statusCode ?? res.error?.status ?? res.error?.statusCode ?? 0);\n  const body = res.body ?? res;\n  const candidate = body?.data?.[0]?.embedding;\n  const ok = !res.error &&\n    (statusCode === 0 || (statusCode >= 200 && statusCode < 300)) &&\n    Array.isArray(candidate) &&\n    candidate.length === req.embedding_dimensions &&\n    candidate.every(v => typeof v === 'number' && Number.isFinite(v));\n  if (ok) {\n    queryVec = candidate;\n  } else {\n    embeddingError = res.error?.message || body?.error?.message || `Query embedding failed (HTTP ${statusCode || 'unknown'})`;\n    if (req.mode === 'semantic') {\n      return [{\n        json: {\n          status: 'error',\n          query: req.question,\n          mode: req.mode,\n          error: embeddingError,\n          total_chunks_searched: rawChunks.length,\n          results: [],\n          investigation_id: req.investigation_id\n        }\n      }];\n    }\n  }\n}\n\nconst stopWords = new Set([\n  'the', 'and', 'for', 'with', 'from', 'what', 'how', 'are', 'into', 'about',\n  'that', 'this', 'your', 'their', 'have', 'been', 'will', 'can', 'does', 'not'\n]);\n\nconst tokenize = value => {\n  const text = String(value ?? '').normalize('NFKC').toLowerCase();\n  const rawTokens = text.match(/[a-z0-9][a-z0-9+#.-]{1,}/g) || [];\n  const expanded = new Set();\n  for (const token of rawTokens) {\n    const cleaned = token.replace(/^[.-]+|[.-]+$/g, '');\n    if (cleaned.length >= 2) expanded.add(cleaned);\n    if (cleaned.includes('-') || cleaned.includes('.')) {\n      for (const part of cleaned.split(/[.-]+/)) {\n        if (part.length >= 2) expanded.add(part);\n      }\n    }\n  }\n  return expanded;\n};\n\nconst cosineSimilarity = (a, b) => {\n  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || a.length === 0) return 0;\n  let dot = 0, normA = 0, normB = 0;\n  for (let i = 0; i < a.length; i++) {\n    const x = a[i];\n    const y = b[i];\n    dot += x * y;\n    normA += x * x;\n    normB += y * y;\n  }\n  const denom = Math.sqrt(normA) * Math.sqrt(normB);\n  if (!Number.isFinite(denom) || denom === 0) return 0;\n  return dot / denom;\n};\n\nconst terms = [...tokenize(req.question)].filter(t => !stopWords.has(t));\n\nconst scored = rawChunks.map(row => {\n  const titleTokens = tokenize(row.article_title);\n  const catTokens = tokenize(row.categories);\n  const bodyTokens = tokenize(row.chunk_text);\n  let rawKeyword = 0;\n  for (const term of terms) {\n    if (titleTokens.has(term)) rawKeyword += 3;\n    if (catTokens.has(term)) rawKeyword += 2;\n    if (bodyTokens.has(term)) rawKeyword += 1;\n  }\n\n  let rawCosine = 0;\n  if (queryVec && typeof row.embedding === 'string' && row.embedding.length > 20) {\n    try {\n      const vec = JSON.parse(row.embedding);\n      if (Array.isArray(vec) && vec.length === queryVec.length) {\n        rawCosine = cosineSimilarity(queryVec, vec);\n      }\n    } catch { /* ignore malformed vector */ }\n  }\n\n  return {\n    chunk_id: row.chunk_id,\n    article_title: String(row.article_title ?? '').trim(),\n    article_url: String(row.article_url ?? '').trim(),\n    source: String(row.source ?? '').trim(),\n    published_at: String(row.published_at ?? '').trim(),\n    chunk_index: Number(row.chunk_index ?? 0),\n    excerpt: String(row.chunk_text ?? '').trim().slice(0, 2000),\n    raw_keyword: rawKeyword,\n    raw_cosine: rawCosine\n  };\n});\n\n// Normalize keyword score K into [0, 1] and semantic similarity V into [0, 1] before S = 0.4K + 0.6V.\nconst maxRawKeyword = scored.reduce((m, r) => Math.max(m, r.raw_keyword), 0);\nconst effectiveMode = (req.mode === 'hybrid' && !queryVec) ? 'keyword' : req.mode;\n\nconst ranked = scored\n  .map(item => {\n    const K = maxRawKeyword > 0 ? item.raw_keyword / maxRawKeyword : 0;\n    const V = Math.max(0, Math.min(1, item.raw_cosine));\n    const S = effectiveMode === 'keyword'\n      ? K\n      : effectiveMode === 'semantic'\n        ? V\n        : (0.4 * K) + (0.6 * V);\n    return {\n      chunk_id: item.chunk_id,\n      article_title: item.article_title,\n      article_url: item.article_url,\n      source: item.source,\n      published_at: item.published_at,\n      chunk_index: item.chunk_index,\n      keyword_score: Number(K.toFixed(4)),\n      semantic_score: Number(V.toFixed(4)),\n      combined_score: Number(S.toFixed(4)),\n      relevance_score: Number(S.toFixed(4)),\n      raw_keyword: item.raw_keyword,\n      excerpt: item.excerpt\n    };\n  })\n  .filter(item => {\n    if (effectiveMode === 'keyword') return item.raw_keyword > 0;\n    if (effectiveMode === 'semantic') return item.semantic_score >= 0.25;\n    return item.combined_score >= 0.20;\n  })\n  .sort((a, b) => {\n    if (b.combined_score !== a.combined_score) return b.combined_score - a.combined_score;\n    if (b.semantic_score !== a.semantic_score) return b.semantic_score - a.semantic_score;\n    return a.chunk_id.localeCompare(b.chunk_id);\n  })\n  .slice(0, req.top_k)\n  .map(({ raw_keyword, ...clean }) => clean);\n\nreturn [{\n  json: {\n    status: ranked.length > 0 ? 'results_found' : 'no_results',\n    query: req.question,\n    mode: effectiveMode,\n    requested_mode: req.mode,\n    embedding_model: req.mode === 'keyword' ? '' : req.embedding_model,\n    embedding_fallback_error: embeddingError || '',\n    total_chunks_searched: rawChunks.length,\n    results: ranked,\n    investigation_id: req.investigation_id\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -40
+      ],
+      "id": "w9-ret-score-0008",
+      "name": "Score and Rank Hybrid Results"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "w9-log-inv-cond",
+              "leftValue": "={{ $json.investigation_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "w9-log-res-cond",
+              "leftValue": "={{ $json.results.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1800,
+        -40
+      ],
+      "id": "w9-ret-if-log-0009",
+      "name": "Check Log Investigation Evidence"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "w8_investigation_sources",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "investigation_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.investigation_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2060,
+        -160
+      ],
+      "id": "w9-ret-read-inv-src-0010",
+      "name": "Read Existing Investigation Sources",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const ranked = $('Score and Rank Hybrid Results').first().json;\nconst existing = $input.all().map(i => i.json).filter(r => r && typeof r.url === 'string');\n// Never overwrite a full live-fetched ('ok') source row with a shorter persistent chunk excerpt.\nconst liveOkUrls = new Set(existing.filter(r => r.fetch_status === 'ok').map(r => r.url.trim()));\nconst now = new Date().toISOString();\nconst seen = new Set();\nconst rows = [];\nfor (const item of ranked.results) {\n  const url = String(item.article_url ?? '').trim();\n  if (!url || seen.has(url) || liveOkUrls.has(url)) continue;\n  seen.add(url);\n  rows.push({\n    has_rows: true,\n    investigation_id: ranked.investigation_id,\n    url,\n    title: item.article_title,\n    publisher: item.source,\n    published_at: item.published_at,\n    evidence_excerpt: item.excerpt,\n    fetch_status: 'retrieved_knowledge',\n    fetched_at: now\n  });\n}\nif (rows.length === 0) return [{ json: { has_rows: false } }];\nreturn rows.map(json => ({ json }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        -160
+      ],
+      "id": "w9-ret-prep-ev-0011",
+      "name": "Prepare Knowledge Evidence Rows"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "w9-has-ev-cond",
+              "leftValue": "={{ $json.has_rows }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2560,
+        -160
+      ],
+      "id": "w9-ret-if-ev-0012",
+      "name": "Check New Evidence Rows"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "w8_investigation_sources",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "investigation_id",
+              "keyValue": "={{ $json.investigation_id }}"
+            },
+            {
+              "keyName": "url",
+              "keyValue": "={{ $json.url }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "investigation_id": "={{ $json.investigation_id }}",
+            "url": "={{ $json.url }}",
+            "title": "={{ $json.title }}",
+            "publisher": "={{ $json.publisher }}",
+            "published_at": "={{ $json.published_at }}",
+            "evidence_excerpt": "={{ $json.evidence_excerpt }}",
+            "fetch_status": "={{ $json.fetch_status }}",
+            "fetched_at": "={{ $json.fetched_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "investigation_id", "displayName": "investigation_id", "required": false, "defaultMatch": true, "display": true, "type": "string", "readOnly": false, "removed": false },
+            { "id": "url", "displayName": "url", "required": false, "defaultMatch": true, "display": true, "type": "string", "readOnly": false, "removed": false },
+            { "id": "title", "displayName": "title", "required": false, "defaultMatch": false, "display": true, "type": "string", "readOnly": false, "removed": false },
+            { "id": "publisher", "displayName": "publisher", "required": false, "defaultMatch": false, "display": true, "type": "string", "readOnly": false, "removed": false },
+            { "id": "published_at", "displayName": "published_at", "required": false, "defaultMatch": false, "display": true, "type": "string", "readOnly": false, "removed": false },
+            { "id": "evidence_excerpt", "displayName": "evidence_excerpt", "required": false, "defaultMatch": false, "display": true, "type": "string", "readOnly": false, "removed": false },
+            { "id": "fetch_status", "displayName": "fetch_status", "required": false, "defaultMatch": false, "display": true, "type": "string", "readOnly": false, "removed": false },
+            { "id": "fetched_at", "displayName": "fetched_at", "required": false, "defaultMatch": false, "display": true, "type": "string", "readOnly": false, "removed": false }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2820,
+        -220
+      ],
+      "id": "w9-ret-upsert-ev-0013",
+      "name": "Upsert Knowledge Evidence"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ranked = $('Score and Rank Hybrid Results').first().json;\nconst { investigation_id, ...payload } = ranked;\nreturn [{ json: payload }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -40
+      ],
+      "id": "w9-ret-return-0014",
+      "name": "Return Retrieval Payload",
+      "executeOnce": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [[{ "node": "Validate Retrieval Query", "type": "main", "index": 0 }]]
+    },
+    "Validate Retrieval Query": {
+      "main": [[{ "node": "Check Query Validity", "type": "main", "index": 0 }]]
+    },
+    "Check Query Validity": {
+      "main": [
+        [{ "node": "Read Knowledge Chunks", "type": "main", "index": 0 }],
+        [{ "node": "Return Query Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Read Knowledge Chunks": {
+      "main": [[{ "node": "Check Need Query Embedding", "type": "main", "index": 0 }]]
+    },
+    "Check Need Query Embedding": {
+      "main": [
+        [{ "node": "Generate Query Embedding", "type": "main", "index": 0 }],
+        [{ "node": "Score and Rank Hybrid Results", "type": "main", "index": 0 }]
+      ]
+    },
+    "Generate Query Embedding": {
+      "main": [[{ "node": "Score and Rank Hybrid Results", "type": "main", "index": 0 }]]
+    },
+    "Score and Rank Hybrid Results": {
+      "main": [[{ "node": "Check Log Investigation Evidence", "type": "main", "index": 0 }]]
+    },
+    "Check Log Investigation Evidence": {
+      "main": [
+        [{ "node": "Read Existing Investigation Sources", "type": "main", "index": 0 }],
+        [{ "node": "Return Retrieval Payload", "type": "main", "index": 0 }]
+      ]
+    },
+    "Read Existing Investigation Sources": {
+      "main": [[{ "node": "Prepare Knowledge Evidence Rows", "type": "main", "index": 0 }]]
+    },
+    "Prepare Knowledge Evidence Rows": {
+      "main": [[{ "node": "Check New Evidence Rows", "type": "main", "index": 0 }]]
+    },
+    "Check New Evidence Rows": {
+      "main": [
+        [{ "node": "Upsert Knowledge Evidence", "type": "main", "index": 0 }],
+        [{ "node": "Return Retrieval Payload", "type": "main", "index": 0 }]
+      ]
+    },
+    "Upsert Knowledge Evidence": {
+      "main": [[{ "node": "Return Retrieval Payload", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "tags": []
+}

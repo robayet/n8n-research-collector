@@ -178,12 +178,19 @@ const currentAgent = agentMatches.length ? await api(`/workflows/${agentMatches[
 
 const searchToolNode = agentWf.nodes.find(n => n.name === "Tool - Search Research Corpus");
 const fetchToolNode = agentWf.nodes.find(n => n.name === "Tool - Fetch Source Evidence");
+const knowledgeToolNode = agentWf.nodes.find(n => n.name === "Tool - Search Persistent Research Knowledge");
 const claudeNode = agentWf.nodes.find(n => n.name === "Anthropic Chat Model");
 const webhookNode = agentWf.nodes.find(n => n.name === "Webhook - Research Investigation");
 assert.ok(searchToolNode && fetchToolNode && claudeNode && webhookNode, "Week 8 agent workflow is missing required nodes");
 
 searchToolNode.parameters.workflowId.value = searchId;
 fetchToolNode.parameters.workflowId.value = fetchId;
+if (knowledgeToolNode) {
+  const w9Retrieval = existingWorkflows.find(w => w.name === "Research Knowledge Retrieval - Week 9");
+  if (w9Retrieval) {
+    knowledgeToolNode.parameters.workflowId.value = w9Retrieval.id;
+  }
+}
 
 if (process.env.W8_ANTHROPIC_MODEL) {
   claudeNode.parameters.model.value = process.env.W8_ANTHROPIC_MODEL.trim();
