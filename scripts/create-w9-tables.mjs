@@ -11,6 +11,14 @@ process.on("uncaughtException", error => {
 const base = process.env.N8N_BASE_URL?.replace(/\/+$/, "");
 const key = process.env.N8N_API_KEY;
 assert.ok(base && key, "Export N8N_BASE_URL and N8N_API_KEY first");
+{
+  const u = new URL(base);
+  const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+  assert.ok(
+    u.protocol === "https:" || (u.protocol === "http:" && isLoopback),
+    `Refusing to send N8N_API_KEY over plain HTTP to non-localhost host (${u.hostname}); use HTTPS`,
+  );
+}
 
 const tableName = process.env.W9_KNOWLEDGE_TABLE ?? "research_knowledge_chunks";
 

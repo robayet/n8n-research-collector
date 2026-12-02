@@ -26,7 +26,15 @@ const skipLiveLlm = process.env.W8_SKIP_LIVE_LLM === "1";
 assert.ok(base && apiKey, "Export N8N_BASE_URL and N8N_API_KEY first");
 assert.ok(authHeaderValue, "Export W8_WEBHOOK_AUTH_HEADER_VALUE matching your n8n Header Auth credential");
 
+const parsedBase = new URL(base);
+const isLocalHost = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(parsedBase.hostname);
+assert.ok(
+  parsedBase.protocol === "https:" || (parsedBase.protocol === "http:" && isLocalHost),
+  `Refusing to send API credentials over plaintext HTTP to non-local host: ${base}`,
+);
+
 const webhookUrl = `${base}/webhook/research-investigation`;
+const authHeaders = { [authHeaderName]: authHeaderValue };
 const runTag = randomBytes(4).toString("hex");
 const tempWorkflowIds = [];
 
@@ -70,8 +78,29 @@ async function createTempWebhookWorkflow(def) {
 
 async function cleanupTempWorkflows() {
   for (const id of [...tempWorkflowIds].reverse()) {
-    try { await n8nApi(`/workflows/${id}/deactivate`, "POST", {}); } catch { /* ignore */ }
-    try { await n8nApi(`/workflows/${id}`, "DELETE"); } catch { /* ignore */ }
+    try {
+      await n8nApi(`/workflows/${id}/deactivate`, "POST", {});
+    } catch (err) {
+      console.error(`Warning: failed to deactivate temp workflow ${id}: ${err.message}`);
+    }
+    let deleted = false;
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      try {
+        await n8nApi(`/workflows/${id}`, "DELETE");
+        deleted = true;
+        break;
+      } catch (err) {
+        if (String(err.message).includes("HTTP 409") && attempt < 6) {
+          await new Promise(resolve => setTimeout(resolve, 400 * attempt));
+          continue;
+        }
+        console.error(`Warning: failed to delete temp workflow ${id}: ${err.message}`);
+        break;
+      }
+    }
+    if (!deleted) {
+      console.error(`Warning: temp workflow ${id} could not be removed automatically`);
+    }
   }
 }
 
@@ -100,6 +129,17 @@ try {
   const fetchToolWf = workflowsBefore.find(w => w.name === "W8 Tool - Fetch Source Evidence");
   const agentLiveWf = workflowsBefore.find(w => w.name === "AI Research Investigation Agent - Week 8");
   assert.ok(fetchToolWf && agentLiveWf, "Deploy Week 8 workflows via scripts/push-week8.mjs --publish-agent first");
+
+  const liveAgentFull = await n8nApi(`/workflows/${agentLiveWf.id}`);
+  const agentWebhookCred = liveAgentFull.nodes.find(n => n.name === "Webhook - Research Investigation")?.credentials?.httpHeaderAuth;
+  const envCredId = process.env.W8_WEBHOOK_AUTH_CREDENTIAL_ID?.trim();
+  const headerAuthCred = envCredId
+    ? { id: envCredId, name: agentWebhookCred?.name ?? "Week 8 Research Webhook Header Auth" }
+    : agentWebhookCred;
+  assert.ok(
+    headerAuthCred?.id,
+    "Missing httpHeaderAuth credential ID (set W8_WEBHOOK_AUTH_CREDENTIAL_ID or configure Header Auth on Week 8 agent webhook)",
+  );
 
   const tables = (await n8nApi("/data-tables?limit=100")).data;
   const articlesTable = tables.find(t => t.name === "research_articles");
@@ -140,13 +180,14 @@ try {
     settings: { executionOrder: "v1" },
     nodes: [
       {
-        parameters: { httpMethod: "POST", path: fetchHarnessPath, authentication: "none", responseMode: "responseNode", options: {} },
+        parameters: { httpMethod: "POST", path: fetchHarnessPath, authentication: "headerAuth", responseMode: "responseNode", options: {} },
         type: "n8n-nodes-base.webhook",
         typeVersion: 2.1,
         position: [0, 0],
         id: "tmp-fetch-wh",
         name: "Webhook",
         webhookId: fetchHarnessPath,
+        credentials: { httpHeaderAuth: headerAuthCred },
       },
       {
         parameters: { jsCode: "return [{ json: $input.first().json.body }];" },
@@ -200,10 +241,15 @@ try {
   });
 
   const fetchHarnessUrl = `${base}/webhook/${fetchHarnessPath}`;
+  const unauthHarness = await postUrl(fetchHarnessUrl, { investigation_id: `w8-sec-${runTag}`, url: "https://localhost/admin" });
+  assert.ok(
+    unauthHarness.status === 401 || unauthHarness.status === 403,
+    `Temporary fetch harness MUST require Header Auth, got HTTP ${unauthHarness.status}`,
+  );
   const assertFetchNeverRan = async (url, expectedReason) => {
     const beforeExecs = (await n8nApi(`/executions?workflowId=${fetchToolWf.id}&limit=1`)).data;
     const prevId = Number(beforeExecs[0]?.id ?? 0);
-    const resp = await postUrl(fetchHarnessUrl, { investigation_id: `w8-sec-${runTag}`, url });
+    const resp = await postUrl(fetchHarnessUrl, { investigation_id: `w8-sec-${runTag}`, url }, authHeaders);
     assert.equal(resp.status, 200, `Fetch harness expected 200, got ${resp.status}: ${resp.text.slice(0, 200)}`);
     assert.equal(resp.json?.ok, false, `Expected ok=false for ${url}`);
     assert.equal(resp.json?.blocked, true, `Expected blocked=true for ${url}`);
@@ -220,7 +266,7 @@ try {
   record(
     "Test C — Live URL/SSRF & corpus gate",
     "PASS",
-    "localhost, 169.254.169.254, and non-corpus URL blocked live before Fetch Source HTML ran",
+    "localhost, 169.254.169.254, and non-corpus URL blocked live before Fetch Source HTML ran (harness Header Auth enforced)",
   );
 
   // Test F — Live duplicate fetch deduplication on (investigation_id, url)
@@ -230,8 +276,8 @@ try {
     corpusRows.find(r => /^https:\/\//i.test(String(r.url ?? "")));
   assert.ok(dedupTarget?.url, "Expected at least one HTTPS article in research_articles");
   const dedupInvId = `w8-dedup-${runTag}`;
-  const firstFetch = await postUrl(fetchHarnessUrl, { investigation_id: dedupInvId, url: dedupTarget.url });
-  const secondFetch = await postUrl(fetchHarnessUrl, { investigation_id: dedupInvId, url: dedupTarget.url });
+  const firstFetch = await postUrl(fetchHarnessUrl, { investigation_id: dedupInvId, url: dedupTarget.url }, authHeaders);
+  const secondFetch = await postUrl(fetchHarnessUrl, { investigation_id: dedupInvId, url: dedupTarget.url }, authHeaders);
   assert.equal(firstFetch.json?.ok, true, `First live fetch failed: ${firstFetch.text.slice(0, 200)}`);
   assert.equal(secondFetch.json?.ok, true, `Second live fetch failed: ${secondFetch.text.slice(0, 200)}`);
   const dedupRows = (await n8nApi(`/data-tables/${sourcesTable.id}/rows?limit=250`)).data
@@ -255,13 +301,14 @@ try {
     settings: { executionOrder: "v1" },
     nodes: [
       {
-        parameters: { httpMethod: "POST", path: citeHarnessPath, authentication: "none", responseMode: "responseNode", options: {} },
+        parameters: { httpMethod: "POST", path: citeHarnessPath, authentication: "headerAuth", responseMode: "responseNode", options: {} },
         type: "n8n-nodes-base.webhook",
         typeVersion: 2.1,
         position: [0, 0],
         id: "tmp-cite-wh",
         name: "Webhook",
         webhookId: citeHarnessPath,
+        credentials: { httpHeaderAuth: headerAuthCred },
       },
       {
         parameters: {
@@ -318,7 +365,7 @@ try {
     },
   });
 
-  const citeResp = await postUrl(`${base}/webhook/${citeHarnessPath}`, {});
+  const citeResp = await postUrl(`${base}/webhook/${citeHarnessPath}`, {}, authHeaders);
   assert.equal(citeResp.status, 422, `Expected live HTTP 422 for fabricated citation, got ${citeResp.status}: ${citeResp.text.slice(0, 200)}`);
   assert.equal(citeResp.json?.error, "citation_validation_failed");
   assert.match(String(citeResp.json?.message ?? ""), /source_not_retrieved/);
@@ -387,7 +434,6 @@ try {
     record("Test B — No-evidence investigation", "PASS", `id=${noEvidence.json.investigation_id}, status=insufficient_evidence, zero invented citations`);
 
     // 8. Test E — Live Prompt-Injection Resilience with real Claude Haiku 4.5
-    const liveAgentFull = await n8nApi(`/workflows/${agentLiveWf.id}`);
     const piPath = `w8-e2e-pi-${runTag}`;
     const injectedUrl = "https://example.com/research/w8-prompt-injection-article";
     const mockSearchSubWf = {

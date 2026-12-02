@@ -13,7 +13,17 @@ import fs from "node:fs";
 
 const base = process.env.N8N_BASE_URL?.replace(/\/+$/, "");
 const apiKey = process.env.N8N_API_KEY;
+const authHeaderName = process.env.W8_WEBHOOK_AUTH_HEADER_NAME ?? "X-Research-Api-Key";
+const authHeaderValue = process.env.W8_WEBHOOK_AUTH_HEADER_VALUE;
 assert.ok(base && apiKey, "Export N8N_BASE_URL and N8N_API_KEY first");
+assert.ok(authHeaderValue, "Export W8_WEBHOOK_AUTH_HEADER_VALUE matching your n8n Header Auth credential");
+
+const parsedBase = new URL(base);
+const isLocalHost = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(parsedBase.hostname);
+assert.ok(
+  parsedBase.protocol === "https:" || (parsedBase.protocol === "http:" && isLocalHost),
+  `Refusing to send API credentials over plaintext HTTP to non-local host: ${base}`,
+);
 
 const headers = { "X-N8N-API-KEY": apiKey, "Content-Type": "application/json", Accept: "application/json" };
 const tempWfIds = [];
@@ -31,7 +41,7 @@ async function api(path, method = "GET", body) {
   return text ? JSON.parse(text) : null;
 }
 
-async function createBridgeWebhook(name, targetWfId, inputSchema) {
+async function createBridgeWebhook(name, targetWfId, inputSchema, headerAuthCred) {
   const path = `w9-bench-${name}-${runTag}`;
   const valueMap = {};
   for (const field of inputSchema) {
@@ -42,13 +52,14 @@ async function createBridgeWebhook(name, targetWfId, inputSchema) {
     settings: { executionOrder: "v1" },
     nodes: [
       {
-        parameters: { httpMethod: "POST", path, authentication: "none", responseMode: "responseNode", options: {} },
+        parameters: { httpMethod: "POST", path, authentication: "headerAuth", responseMode: "responseNode", options: {} },
         type: "n8n-nodes-base.webhook",
         typeVersion: 2.1,
         position: [0, 0],
         id: `wh-${name}`,
         name: "Webhook",
         webhookId: path,
+        credentials: { httpHeaderAuth: headerAuthCred },
       },
       {
         parameters: { jsCode: "return [{ json: $input.first().json.body ?? {} }];" },
@@ -104,7 +115,7 @@ async function postJson(url, body) {
   const started = Date.now();
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", [authHeaderName]: authHeaderValue },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(180000),
   });
@@ -117,7 +128,22 @@ try {
   const workflows = (await api("/workflows?limit=100")).data;
   const ingestWf = workflows.find(w => w.name === "Research Knowledge Ingestion - Week 9");
   const retrievalWf = workflows.find(w => w.name === "Research Knowledge Retrieval - Week 9");
+  const agentWf = workflows.find(w => w.name === "AI Research Investigation Agent - Week 8");
   assert.ok(ingestWf && retrievalWf, "Run scripts/push-week9.mjs first");
+
+  let agentWebhookCred = null;
+  if (agentWf) {
+    const agentFull = await api(`/workflows/${agentWf.id}`);
+    agentWebhookCred = agentFull.nodes.find(n => n.name === "Webhook - Research Investigation")?.credentials?.httpHeaderAuth ?? null;
+  }
+  const envCredId = process.env.W8_WEBHOOK_AUTH_CREDENTIAL_ID?.trim();
+  const headerAuthCred = envCredId
+    ? { id: envCredId, name: agentWebhookCred?.name ?? "Week 8 Research Webhook Header Auth" }
+    : agentWebhookCred;
+  assert.ok(
+    headerAuthCred?.id,
+    "Missing httpHeaderAuth credential ID (set W8_WEBHOOK_AUTH_CREDENTIAL_ID or configure Header Auth on Week 8 agent webhook)",
+  );
 
   const tables = (await api("/data-tables?limit=100")).data;
   const chunksTable = tables.find(t => t.name === "research_knowledge_chunks");
@@ -126,13 +152,13 @@ try {
   const ingestUrl = await createBridgeWebhook("ingest", ingestWf.id, [
     { id: "max_articles", type: "number" },
     { id: "force_reembed", type: "boolean" },
-  ]);
+  ], headerAuthCred);
   const retrieveUrl = await createBridgeWebhook("retrieve", retrievalWf.id, [
     { id: "question", type: "string" },
     { id: "top_k", type: "number" },
     { id: "mode", type: "string" },
     { id: "investigation_id", type: "string" },
-  ]);
+  ], headerAuthCred);
 
   // Step 1: 5-article pilot
   const pilot = await postJson(ingestUrl, { max_articles: 5, force_reembed: false });
@@ -247,7 +273,23 @@ try {
   console.log(JSON.stringify(summary.averages, null, 2));
 } finally {
   for (const id of [...tempWfIds].reverse()) {
-    try { await api(`/workflows/${id}/deactivate`, "POST", {}); } catch {}
-    try { await api(`/workflows/${id}`, "DELETE"); } catch {}
+    try {
+      await api(`/workflows/${id}/deactivate`, "POST", {});
+    } catch (err) {
+      console.error(`Warning: failed to deactivate temp workflow ${id}: ${err.message}`);
+    }
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      try {
+        await api(`/workflows/${id}`, "DELETE");
+        break;
+      } catch (err) {
+        if (String(err.message).includes("HTTP 409") && attempt < 6) {
+          await new Promise(resolve => setTimeout(resolve, 400 * attempt));
+          continue;
+        }
+        console.error(`Warning: failed to delete temp workflow ${id}: ${err.message}`);
+        break;
+      }
+    }
   }
 }

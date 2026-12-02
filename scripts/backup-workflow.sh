@@ -10,6 +10,16 @@ set -euo pipefail
 : "${N8N_API_KEY:?Set N8N_API_KEY first}"
 : "${WORKFLOW_ID:?Set WORKFLOW_ID first}"
 
+if [[ ! "$WORKFLOW_ID" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
+  printf 'Invalid WORKFLOW_ID: must be 1-64 alphanumeric, underscore, or hyphen characters.\n' >&2
+  exit 1
+fi
+
+if [[ "$N8N_BASE_URL" =~ ^http:// ]] && [[ ! "$N8N_BASE_URL" =~ ^http://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?(/.*)?$ ]]; then
+  printf 'Refusing to send N8N_API_KEY over plain HTTP to a non-localhost host: %s\n' "$N8N_BASE_URL" >&2
+  exit 1
+fi
+
 # --------------------------------------------------
 # 2. Prepare the destination
 # --------------------------------------------------
