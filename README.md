@@ -5,7 +5,7 @@
 [![Local Unit & Security Tests](https://img.shields.io/badge/tests-116%20passing-0D9488)](#verification--testing)
 [![Live Week 7 Jira & Gmail](https://img.shields.io/badge/Week%207%20Live-14%20PASS%20%7C%201%20PARTIAL-2563EB)](portfolio/research-to-action/test-results.md)
 [![Live Week 8 Agent E2E](https://img.shields.io/badge/Week%208%20Live-10%2F10%20PASS-0D9488)](portfolio/week-08-ai-research-investigation/tests/functional-tests.md)
-[![Week 9 Retrieval Benchmark](https://img.shields.io/badge/Week%209%20Recall%405-73.3%25%20%E2%86%92%2093.3%25-2563EB)](docs/WEEK-09-TEST-REPORT.md)
+[![Week 9 Retrieval Benchmark](https://img.shields.io/badge/Week%209%20Recall%405-73.3%25%20%E2%86%92%2093.3%25%20semantic-2563EB)](docs/WEEK-09-TEST-REPORT.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-slate)](LICENSE)
 
 ---
@@ -25,7 +25,7 @@ Across this platform, Anthropic Claude handles semantic synthesis, action propos
 | **Governance & Risk** | Explicit human-in-the-loop approval gates before every email or Jira write; read-only tool boundaries on the autonomous agent; honest coverage-gap and hallucination reporting. | Strict JSON Schema + exact URL & inline-URL prose scanning; `HTTP 403`/`400`/`422` API gates; pure-JS RFC-3986 SSRF + exact corpus-membership gating before every outbound GET. |
 | **Reliability & Idempotency** | Zero blind retries on external side effects; non-destructive protection of active engineering work (`In Progress`/`Done` Jira tasks untouched). | SHA-256 `action_key`, post-approval Jira TOCTOU freshness revalidation (`stale` batch abort), ADF managed-section merging preserving human rich text, `send_attempted_at` pre-write markers, composite `allConditions` upserts. |
 | **Economics & Reuse** | Reusable profile-driven scoring engine filters noise at zero token cost; model tiering (`claude-opus-4-8` for high-stakes synthesis vs. `claude-haiku-4-5-20251001` for bounded agent loops). | 4,000-char excerpt caps, 8-article evidence ceilings, 5-iteration hard agent cap, deterministic whole-word lexical scoring (`strongest-topic-v1`) decoupled as a versioned sub-workflow. |
-| **Software Quality** | Low-code orchestration treated as versioned, reviewable, CI-tested infrastructure with a clear [Enterprise Scaling Blueprint](docs/ARCHITECTURE-AND-ADRS.md#adr-06-enterprise-scale-blueprint--from-single-operator-lab-to-federated-ai-platform). | **112 zero-dependency Node unit tests** executing exported workflow Code nodes, GitHub Actions CI, exact Data Table ID binding in deployment scripts, and isolated live E2E harnesses with protected issue fingerprints. |
+| **Software Quality** | Low-code orchestration treated as versioned, reviewable, CI-tested infrastructure with a clear [Enterprise Scaling Blueprint](docs/ARCHITECTURE-AND-ADRS.md#adr-06-enterprise-scale-blueprint--from-single-operator-lab-to-federated-ai-platform). | **116 zero-dependency Node unit tests** executing exported workflow Code nodes, GitHub Actions CI, exact Data Table ID binding in deployment scripts, and isolated live E2E harnesses with protected issue fingerprints. |
 
 ---
 
@@ -46,7 +46,7 @@ flowchart LR
 | **3. Weekly Intelligence Briefing** | [Weekly Research Intelligence Briefing](workflows/Weekly%20Research%20Intelligence%20Briefing.json) | Top 3–8 evidence selection, Claude structured synthesis, XSS-safe HTML preview, Gmail `Send & Wait`, `Europe/Stockholm` Monday 08:00 schedule | 41 local tests + 7 isolated E2E delivery & DST scenarios ([arch](workflows/WEEKLY-BRIEFING-ARCHITECTURE.md)) |
 | **4. Research-to-Action (Jira)** | [Research-to-Action Automation](workflows/Research-to-Action%20Automation.json) (97 nodes) | Claude action proposals, SHA-256 `Research-Key`, Gmail preview, post-approval Jira freshness revalidation, ADF-preserving updates, exact-key reconciliation | **54 local tests + 14 PASS / 1 PARTIAL live Jira & Gmail** ([portfolio](portfolio/research-to-action/README.md)) |
 | **5. AI Investigation Agent (Week 8)** | [Investigation Agent](workflows/AI%20Research%20Investigation%20Agent%20-%20Week%208.json), [Search Tool](workflows/W8%20Tool%20-%20Search%20Research%20Corpus.json), [Fetch Tool](workflows/W8%20Tool%20-%20Fetch%20Source%20Evidence.json) | Header-Auth Webhook, deterministic input validation (`400`), bounded 5-iteration Tools Agent (Haiku 4.5), SSRF + exact corpus gate, citation & inline-URL validator (`422`), JSON + Markdown API | **8 local groups + 10/10 live E2E PASS on n8n 3.0.0** ([portfolio](portfolio/week-08-ai-research-investigation/README.md)) |
-| **6. Persistent Knowledge & Hybrid Retrieval (Week 9)** | [Knowledge Ingestion](workflows/Research%20Knowledge%20Ingestion%20-%20Week%209.json), [Hybrid Retrieval](workflows/Research%20Knowledge%20Retrieval%20-%20Week%209.json) | Deterministic 700-token chunking, SHA-256 content-hash dedup, OpenRouter `text-embedding-3-small` (1536-dim), cosine similarity + `0.4K + 0.6V` hybrid ranking, integrated into Week 8 agent | **4 local groups + 5-query benchmark (`73.3% → 93.3%` Recall@5)** ([report](docs/WEEK-09-TEST-REPORT.md)) |
+| **6. Persistent Knowledge & Semantic Discovery (Week 9)** | [Knowledge Ingestion](workflows/Research%20Knowledge%20Ingestion%20-%20Week%209.json), [Knowledge Retrieval](workflows/Research%20Knowledge%20Retrieval%20-%20Week%209.json) | Deterministic 700-token chunking, SHA-256 content-hash dedup, OpenRouter `text-embedding-3-small` (1536-dim), **semantic-default** article discovery (`keyword` fallback, experimental `0.4K + 0.6V` hybrid), integrated into Week 8 agent | **4 local test groups + 5-query benchmark (`73.3%` keyword → `93.3%` semantic Recall@5; `80.0%` linear hybrid)** ([report](docs/WEEK-09-TEST-REPORT.md)) |
 
 ---
 
@@ -63,7 +63,7 @@ flowchart LR
 
 ## Quick Verification (No Credentials Required)
 
-Run all **112 local unit, contract, and security tests** (zero npm dependencies, Node.js 18+):
+Run all **116 local unit, contract, and security tests** (zero npm dependencies, Node.js 18+):
 
 ```sh
 npm test
@@ -85,4 +85,5 @@ For live provisioning, deployment (`scripts/deploy-enrichment.sh`, `scripts/push
 * **Single-writer operating model:** n8n Data Table upserts are not distributed locks; concurrent runs per workflow family are unsupported.
 * **Structural validation ≠ factual truth:** Strict JSON Schemas, exact-URL checks, and inline-URL scans block fabricated citations and malformed outputs, but semantic faithfulness still requires human approval (Weeks 6–7) or automated LLM-as-a-judge evaluation pipelines at enterprise scale.
 * **Scoped live coverage notes:** In Week 7, Gmail rejection was verified live while other approval callbacks were simulated, and Scenario 14 (`API timeout handling`) used injected post-commit response loss rather than a socket-level timeout (`PARTIAL`). All gaps are documented transparently in [tests/TEST-LOG.md](tests/TEST-LOG.md).
+* **Summary-level discovery scope (Week 9):** The current 37-chunk knowledge store indexes one summary-sized chunk per article (proving semantic article discovery, with Week 8's `Fetch Source Evidence` pulling full article text on demand). Full-article chunking, an expanded 20–30 question eval set, and Reciprocal Rank Fusion (RRF) vs. semantic/hybrid benchmarking are tracked in [docs/WEEK-09-TEST-REPORT.md](docs/WEEK-09-TEST-REPORT.md#9-week-9-closure-sign-off-scope-boundaries--carry-forward-priorities).
 * **Author sandbox note:** References to `robayet.cse@gmail.com` and `robayetcse.atlassian.net` in the personal development workflows and tests belong to the same author (`Robayet Nasim`, portfolio contact `robayet.nasim@gmail.com`), using a separate personal sandbox account for tool integrations. Sanitized importable templates in `portfolio/` use `approver@example.com` and `https://your-site.atlassian.net`.

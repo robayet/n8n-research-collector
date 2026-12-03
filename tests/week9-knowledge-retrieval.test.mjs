@@ -149,20 +149,24 @@ test("Week 9 failed embedding preserves previously valid embeddings and logs ret
   assert.match(failedNew.last_error, /timeout/);
 });
 
-test("Week 9 hybrid retrieval computes exact cosine similarity, 0.4K + 0.6V ranking, query validation, and live-fetch protection", () => {
+test("Week 9 retrieval defaults to semantic, supports keyword fallback and experimental 0.4K + 0.6V hybrid, validates queries, and protects live fetches", () => {
+  // Omitting mode defaults to semantic (best Recall@5 on the current summary-discovery corpus)
+  const [defaulted] = runCodeNode(retrievalWf, "Validate Retrieval Query", { question: "AI security" });
+  assert.equal(defaulted.valid, true);
+  assert.equal(defaulted.mode, "semantic");
+
   // Query validation rejects empty or >1000 char queries and invalid modes
   const [tooLong] = runCodeNode(retrievalWf, "Validate Retrieval Query", { question: "x".repeat(1005), top_k: 5, mode: "hybrid" });
   assert.equal(tooLong.valid, false);
   const [badMode] = runCodeNode(retrievalWf, "Validate Retrieval Query", { question: "AI security", mode: "vector_magic" });
   assert.equal(badMode.valid, false);
 
-  // Hybrid ranking with 3 synthetic chunks (exact cosine & normalized keyword scores)
+  // Synthetic chunks comparing default semantic vs. keyword fallback vs. experimental 0.4K + 0.6V hybrid
   const pad = arr => [...arr, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  const req = {
+  const baseReq = {
     valid: true,
     question: "agent security",
     top_k: 5,
-    mode: "hybrid",
     investigation_id: "w8-999",
     embedding_model: "openai/text-embedding-3-small",
     embedding_dimensions: 12,
@@ -178,7 +182,7 @@ test("Week 9 hybrid retrieval computes exact cosine similarity, 0.4K + 0.6V rank
       chunk_index: 0,
       chunk_text: "Protects operations with deterministic checks.",
       embedding_status: "ready",
-      embedding: JSON.stringify(pad([1, 0, 0])), // cosine = 1.0, keyword = 0 -> S = 0.60
+      embedding: JSON.stringify(pad([1, 0, 0])), // cosine = 1.0, keyword = 0 -> semantic #1, hybrid S = 0.60
     },
     {
       chunk_id: "c2",
@@ -190,7 +194,7 @@ test("Week 9 hybrid retrieval computes exact cosine similarity, 0.4K + 0.6V rank
       chunk_index: 0,
       chunk_text: "Agent security controls and audit trails.",
       embedding_status: "ready",
-      embedding: JSON.stringify(pad([0.8, 0.6, 0])), // cosine = 0.8, K = 1.0 -> S = 0.4*1 + 0.6*0.8 = 0.88
+      embedding: JSON.stringify(pad([0.8, 0.6, 0])), // cosine = 0.8, K = 1.0 -> hybrid S = 0.4*1 + 0.6*0.8 = 0.88
     },
     {
       chunk_id: "c3",
@@ -206,11 +210,35 @@ test("Week 9 hybrid retrieval computes exact cosine similarity, 0.4K + 0.6V rank
     },
   ];
 
+  // Default semantic mode ranks the strongest semantic match (c1, cosine=1.0, zero keyword overlap) first
+  const [semRanked] = runCodeNode(
+    retrievalWf,
+    "Score and Rank Hybrid Results",
+    { statusCode: 200, body: { data: [{ embedding: pad([1, 0, 0]) }] } },
+    { "Validate Retrieval Query": { ...baseReq, mode: "semantic" }, "Read Knowledge Chunks": chunks },
+  );
+  assert.equal(semRanked.mode, "semantic");
+  assert.equal(semRanked.results.length, 2);
+  assert.equal(semRanked.results[0].chunk_id, "c1");
+  assert.equal(semRanked.results[0].combined_score, 1);
+
+  // Keyword mode acts as fast lexical fallback (returns only lexical match c2)
+  const [kwRanked] = runCodeNode(
+    retrievalWf,
+    "Score and Rank Hybrid Results",
+    {},
+    { "Validate Retrieval Query": { ...baseReq, mode: "keyword" }, "Read Knowledge Chunks": chunks },
+  );
+  assert.equal(kwRanked.mode, "keyword");
+  assert.equal(kwRanked.results.length, 1);
+  assert.equal(kwRanked.results[0].chunk_id, "c2");
+
+  // Experimental hybrid mode computes exact 0.4K + 0.6V arithmetic
   const [ranked] = runCodeNode(
     retrievalWf,
     "Score and Rank Hybrid Results",
     { statusCode: 200, body: { data: [{ embedding: pad([1, 0, 0]) }] } },
-    { "Validate Retrieval Query": req, "Read Knowledge Chunks": chunks },
+    { "Validate Retrieval Query": { ...baseReq, mode: "hybrid" }, "Read Knowledge Chunks": chunks },
   );
   assert.equal(ranked.status, "results_found");
   assert.equal(ranked.results.length, 2);

@@ -411,7 +411,7 @@
     },
     {
       "parameters": {
-        "description": "Search persistent embedded research knowledge chunks using hybrid semantic and keyword retrieval. Call this tool first before deciding whether to fetch full articles. Returns traceable excerpts, exact article URLs, publication dates, and relevance scores. The tool is read-only.",
+        "description": "Search persistent embedded research knowledge chunks using semantic vector retrieval (default for the current summary-discovery corpus; keyword fallback and experimental hybrid modes also supported). Call this tool first before deciding whether to fetch full articles. Returns traceable excerpts, exact article URLs, publication dates, and relevance scores. The tool is read-only.",
         "source": "database",
         "workflowId": {
           "__rl": true,
@@ -423,7 +423,7 @@
           "value": {
             "question": "={{ $fromAI('question', 'Natural-language research question to search persistent embedded knowledge chunks', 'string') }}",
             "top_k": "={{ $fromAI('top_k', 'Maximum number of relevant chunks to return (1 to 5)', 'number', 5) }}",
-            "mode": "hybrid",
+            "mode": "semantic",
             "investigation_id": "={{ $('Validate Investigation Request').first().json.investigation_id }}"
           },
           "matchingColumns": [],

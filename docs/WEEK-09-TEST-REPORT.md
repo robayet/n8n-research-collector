@@ -36,8 +36,8 @@ flowchart TD
 | Workflow | Status | Responsibilities |
 |---|---|---|
 | [Research Knowledge Ingestion - Week 9](../workflows/Research%20Knowledge%20Ingestion%20-%20Week%209.json) | Published (`qvwUh64nzWTFM6XU`, manual/sub-workflow trigger) | Normalizes options (`max_articles` default 10), reads `research_articles` (read-only) & existing chunks, computes pure-JS SHA-256 `content_hash` and `chunk_id`, chunks with 700-token window / 100-token overlap / tail preservation, skips unchanged ready chunks, sequentially embeds via OpenRouter (`Never Error: ON`), preserves prior valid embeddings on re-ingestion failure, upserts on `chunk_id`. |
-| [Research Knowledge Retrieval - Week 9](../workflows/Research%20Knowledge%20Retrieval%20-%20Week%209.json) | Published (`mVF5Owdc6xA6IRFr`, sub-workflow trigger) | Deterministically validates `question` (`<= 1,000` chars), `top_k` (`1..10`), and `mode` (`hybrid`/`keyword`/`semantic`); loads ready chunks; generates query embedding via OpenRouter; computes normalized keyword `K`, cosine similarity `V`, and hybrid `S = 0.4K + 0.6V`; logs retrieved sources to `w8_investigation_sources` as `retrieved_knowledge` (never overwriting live `ok` fetches) when invoked by the Week 8 agent. |
-| [AI Research Investigation Agent - Week 8](../workflows/AI%20Research%20Investigation%20Agent%20-%20Week%208.json) | Published (`vCmjArXXq9RZhc5N`) — backup saved at `workflows/api-backups/AI Research Investigation Agent - Week 8.pre-week9.json` | Adds `Tool - Search Persistent Research Knowledge` alongside existing Search & Fetch tools; searches persistent knowledge first; enforces untrusted-data security rules; validates citations against both `live_fetch` (`ok`) and `persistent_knowledge` (`retrieved_knowledge`) provenance in `w8_investigation_sources`. |
+| [Research Knowledge Retrieval - Week 9](../workflows/Research%20Knowledge%20Retrieval%20-%20Week%209.json) | Published (`mVF5Owdc6xA6IRFr`, sub-workflow trigger) | Deterministically validates `question` (`<= 1,000` chars), `top_k` (`1..10`), and `mode` (defaults to **`semantic`**; retains `keyword` as fast fallback and `hybrid` `0.4K + 0.6V` as experimental); loads ready chunks; generates query embedding via OpenRouter; logs retrieved sources to `w8_investigation_sources` as `retrieved_knowledge` (never overwriting live `ok` fetches) when invoked by the Week 8 agent. |
+| [AI Research Investigation Agent - Week 8](../workflows/AI%20Research%20Investigation%20Agent%20-%20Week%208.json) | Published (`vCmjArXXq9RZhc5N`) — backup saved at `workflows/api-backups/AI Research Investigation Agent - Week 8.pre-week9.json` | Adds `Tool - Search Persistent Research Knowledge` (invoking `semantic` retrieval by default for summary-level article discovery) alongside existing Search & Fetch tools; enforces untrusted-data security rules; validates citations against both `live_fetch` (`ok`) and `persistent_knowledge` (`retrieved_knowledge`) provenance in `w8_investigation_sources`. |
 
 ---
 
@@ -114,10 +114,10 @@ Full raw results are stored in [tests/week9-benchmark-results.json](../tests/wee
 | **Average** | **73.3%** | **93.3%** (+20.0 pts) | **80.0%** (+6.7 pts) | **44.0%** | **56.0%** | **48.0%** |
 | **Average Latency** | **132 ms** | **593 ms** | **609 ms** | — | — | — |
 
-### Key Analytical Finding — Why Semantic (`93.3%`) Beat Linear Hybrid (`80.0%`)
+### Key Analytical Finding — Why Semantic (`93.3%`) Is Now Default Over Linear Hybrid (`80.0%`)
 * **Root cause (signal variance mismatch):** Max-normalized keyword scores `K` span the full `[0.0, 1.0]` range (`spread = 1.0`), whereas `text-embedding-3-small` cosine similarities `V` for English technical abstracts cluster tightly between `0.30` (unrelated) and `0.58` (strong match) (`spread ≈ 0.28`).
-* Consequently, in `S = 0.4K + 0.6V`, a noisy lexical match on a generic word like `"ai"` (`K = 0.875` → `+0.350` points) outweighed a `+0.105` cosine advantage (`0.6 × 0.105 = +0.063` points), pushing Cloudflare's *Agentic Security Operations* (`V = 0.457`, `K = 0.25`) out of top-5 on `q1` and `q2`.
-* **Actionable takeaway:** Both Semantic (`+20.0` pts) and Hybrid (`+6.7` pts) improved over Keyword-Only (`73.3%`). For the next retrieval iteration, replacing linear max-normalized blending with **Reciprocal Rank Fusion (RRF)** or **per-query min-max normalization on both `K` and `V`** will preserve semantic recall while still rewarding exact technical identifiers (e.g., `EKS`, `HIPAA`, `FIS`).
+* Consequently, in `S = 0.4K + 0.6V`, a noisy lexical match on a generic word like `"ai"` (`K = 0.875` → `+0.350` points) outweighed a stronger semantic match—pushing Cloudflare's *Agentic Security Operations* (`V = 0.4572`, `q1`) and the supply-chain purchase-order article (`V = 0.3975`, `K = 0`, `q2`) out of top-5 in hybrid mode.
+* **Production default decision:** All three retrieval modes are retained, with **`semantic` set as the default** for the current summary-discovery corpus (`93.3%` Recall@5), **`keyword`** retained as a fast lexical fallback (`73.3%`), and **`hybrid` (`0.4K + 0.6V`)** kept as an experimental mode (`80.0%`). Weights are deliberately **not** hand-tuned against a 5-query benchmark; ranking comparison against **Reciprocal Rank Fusion (RRF)** waits for a 20–30 question independent evaluation set.
 
 ---
 
@@ -155,3 +155,29 @@ Move to a dedicated vector database once **any** of the following thresholds is 
 2. **Full-article chunking:** Ingesting full multi-kilobyte article bodies instead of RSS summaries (multiplies chunk count ~5–10×).
 3. **Concurrency / Multi-tenancy:** Moving from single-operator lab usage to concurrent multi-team writes/reads requiring database-level locks, RBAC, and metadata pre-filtering (e.g., `published_after` + `source` indexes).
 4. **Latency SLA:** Requiring `< 100 ms` retrieval p95 with local/cached embeddings and ANN indexing (HNSW/IVFFlat).
+
+---
+
+## 9. Week 9 Closure Sign-Off, Scope Boundaries & Carry-Forward Priorities
+
+### Explicit Scope & Test-Boundary Qualifications
+* **Summary-only discovery layer (`37` chunks for `37` articles):** `research_articles` currently stores one usable summary (`180–500` chars) per article, so Week 9 demonstrates **semantic article-level discovery** rather than fine-grained full-article passage retrieval. In the integrated Week 8 agent, this layer acts as the discovery front-end while `Tool - Fetch Source Evidence` retrieves full article content for shortlisted URLs.
+* **Unit / mocked-API vs. live integration tests:** [tests/week9-knowledge-retrieval.test.mjs](../tests/week9-knowledge-retrieval.test.mjs) executes actual Code-node JavaScript extracted from exported workflows and validates deployment protection against a mocked n8n API server. It is **not** a substitute for live engine, OpenRouter, or end-to-end execution proof; live integration evidence lives separately in `tests/e2e/week9-benchmark.mjs` and `tests/e2e/week8-investigation.mjs`.
+
+### Closure Verdict — Ready for Sign-Off
+
+| Objective | Verdict |
+|---|---|
+| Persistent knowledge storage | Achieved |
+| Embedding generation through OpenRouter | Achieved |
+| Deterministic ingestion and deduplication | Achieved |
+| Failure handling and prior-embedding preservation | Achieved |
+| Semantic retrieval | Achieved (now default mode — `93.3%` Recall@5) |
+| Hybrid retrieval (`0.4K + 0.6V`) | Achieved, experimental — retained for future RRF / larger-eval tuning |
+| Retrieval benchmark | Achieved (5-query corpus-grounded baseline) |
+| Week 5–7 protection in deployment script | Achieved in mocked deployment test + verified untouched in live E2E |
+
+### Three Prioritized Improvements to Carry Forward (Week 10)
+1. **Full-content knowledge ingestion & chunking:** Extend beyond summary-only indexing to chunk full extracted article bodies while preserving original `article_url`, `chunk_index`, and metadata (reusing Week 8 SSRF/corpus-allowlist guards).
+2. **Expanded independent retrieval evaluation (`20–30` questions):** Grow from 5 queries to 20–30 independently reviewed questions, keeping expected URLs strictly separated from the retrieval implementation.
+3. **Hybrid ranking experiment (Semantic vs. Weighted Hybrid vs. RRF):** Compare semantic-only, weighted linear hybrid, and **Reciprocal Rank Fusion (RRF)**—combining ranked lists rather than raw score distributions with mismatched variance.
